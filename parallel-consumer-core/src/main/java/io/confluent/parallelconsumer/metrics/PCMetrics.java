@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.composite.CompositeMeterRegistry;
 import io.micrometer.core.instrument.search.Search;
 import lombok.Getter;
+import lombok.Synchronized;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.*;
@@ -31,6 +32,14 @@ public class PCMetrics {
     private MeterRegistry meterRegistry;
 
     /**
+     * Named monitor used by {@code @Synchronized("metersLock")} (and the narrow {@link #track(Meter.Id)}
+     * add): guards {@link #registeredMeters} and the paired {@code meterRegistry} mutations that must be
+     * atomic with it. A private lock, not {@code synchronized(this)}, so external holders of a
+     * {@code PCMetrics} reference cannot interfere with the monitor.
+     */
+    private final Object metersLock = new Object();
+
+    /**
      * Tracking of registered meters, for removal from the registry on shutdown.
      *
      * <p>A {@link LinkedHashSet} (not a {@link java.util.List}) so re-registering the same meter -
@@ -38,11 +47,10 @@ public class PCMetrics {
      * entries. Micrometer's registry dedupes internally; only this tracking collection was growing,
      * which was the memory leak (#859).
      *
-     * <p>Guarded by {@code this}: every mutation happens under {@code synchronized (this)} - the
-     * register* methods on add, and {@link #close()} / {@link #removeMeter(Meter)} /
-     * {@link #removeMetersByPrefixAndCommonTags(String)} on remove/iterate - so a rebalance
-     * registering meters (broker-poll thread) cannot corrupt the set against a concurrent shutdown
-     * (control thread).
+     * <p>All access is guarded by {@link #metersLock}: every add (via {@link #track(Meter.Id)}) and
+     * every remove/iterate ({@link #close()} / {@link #removeMeter(Meter)} /
+     * {@link #removeMetersByPrefixAndCommonTags(String)}) holds that lock - so a rebalance registering
+     * meters (broker-poll thread) cannot corrupt the set against a concurrent shutdown (control thread).
      */
     private Set<Meter.Id> registeredMeters = new LinkedHashSet<>();
 
@@ -130,9 +138,7 @@ public class PCMetrics {
                 .tags(metricDef.getSubsystemAsTagsOrEmpty())
                 .tags(Arrays.asList(additionalTags))
                 .register(this.meterRegistry);
-        synchronized (this) {
-            registeredMeters.add(counter.getId());
-        }
+        track(counter.getId());
         return counter;
     }
 
@@ -150,9 +156,7 @@ public class PCMetrics {
                 .tags(metricDef.getSubsystemAsTagsOrEmpty())
                 .tags(Arrays.asList(additionalTags))
                 .register(this.meterRegistry);
-        synchronized (this) {
-            registeredMeters.add(timer.getId());
-        }
+        track(timer.getId());
         return timer;
     }
 
@@ -187,9 +191,7 @@ public class PCMetrics {
                 .tags(Arrays.asList(additionalTags))
                 .strongReference(true)
                 .register(this.meterRegistry);
-        synchronized (this) {
-            registeredMeters.add(gauge.getId());
-        }
+        track(gauge.getId());
         return gauge;
     }
 
@@ -210,16 +212,24 @@ public class PCMetrics {
                 .tags(metricDef.getSubsystemAsTagsOrEmpty())
                 .tags(Arrays.asList(additionalTags))
                 .register(this.meterRegistry);
-        synchronized (this) {
-            registeredMeters.add(distributionSummary.getId());
-        }
+        track(distributionSummary.getId());
         return distributionSummary;
+    }
+
+    /**
+     * Records a registered meter's id for cleanup on shutdown. Narrowly synchronized on
+     * {@link #metersLock} so the slow Micrometer {@code register()} call stays outside the lock.
+     */
+    @Synchronized("metersLock")
+    private void track(Meter.Id meterId) {
+        registeredMeters.add(meterId);
     }
 
     /**
      * Closes PCMetrics object and cleans up all meters from registry - should be recreated before using it again.
      */
-    public synchronized void close() {
+    @Synchronized("metersLock")
+    public void close() {
         if (this.isClosed.getAndSet(true)) {
             //Instance already closed - warn and ignore.
             log.warn("Trying to close PCMetrics instance that is already closed.");
@@ -242,13 +252,15 @@ public class PCMetrics {
      *
      * @param meter to remove.
      */
-    public synchronized void removeMeter(Meter meter) {
+    public void removeMeter(Meter meter) {
         if (meter != null) {
             removeMeter(meter.getId());
         }
     }
 
 
+    // Self-locks on metersLock (via @Synchronized); do not rely on callers holding it.
+    @Synchronized("metersLock")
     private void removeMeter(Meter.Id meterId) {
         if (this.isClosed.get()) {
             //Already closed metrics subsystem - ignore
@@ -260,7 +272,8 @@ public class PCMetrics {
         this.registeredMeters.remove(meterId);
     }
 
-    public synchronized void removeMetersByPrefixAndCommonTags(String meterNamePrefix) {
+    @Synchronized("metersLock")
+    public void removeMetersByPrefixAndCommonTags(String meterNamePrefix) {
         if (this.isClosed.get()) {
             //Already closed metrics subsystem - ignore
             log.debug("Trying to remove meters when metrics subsystem is already closed.");
