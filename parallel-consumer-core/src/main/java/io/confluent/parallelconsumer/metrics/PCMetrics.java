@@ -31,12 +31,18 @@ public class PCMetrics {
     private MeterRegistry meterRegistry;
 
     /**
-     * Tracking of registered meters for removal from registry on shutdown.
-     */
-    /**
-     * Using LinkedHashSet to prevent duplicate entries when the same meter is registered multiple times
-     * (e.g., during repeated rebalances). Micrometer's registry handles deduplication internally,
-     * but our tracking collection was accumulating duplicates, causing a memory leak. See #859.
+     * Tracking of registered meters, for removal from the registry on shutdown.
+     *
+     * <p>A {@link LinkedHashSet} (not a {@link java.util.List}) so re-registering the same meter -
+     * which happens on every offset commit, and on repeated rebalances - doesn't accumulate duplicate
+     * entries. Micrometer's registry dedupes internally; only this tracking collection was growing,
+     * which was the memory leak (#859).
+     *
+     * <p>Guarded by {@code this}: every mutation happens under {@code synchronized (this)} - the
+     * register* methods on add, and {@link #close()} / {@link #removeMeter(Meter)} /
+     * {@link #removeMetersByPrefixAndCommonTags(String)} on remove/iterate - so a rebalance
+     * registering meters (broker-poll thread) cannot corrupt the set against a concurrent shutdown
+     * (control thread).
      */
     private Set<Meter.Id> registeredMeters = new LinkedHashSet<>();
 
@@ -124,7 +130,9 @@ public class PCMetrics {
                 .tags(metricDef.getSubsystemAsTagsOrEmpty())
                 .tags(Arrays.asList(additionalTags))
                 .register(this.meterRegistry);
-        registeredMeters.add(counter.getId());
+        synchronized (this) {
+            registeredMeters.add(counter.getId());
+        }
         return counter;
     }
 
@@ -142,7 +150,9 @@ public class PCMetrics {
                 .tags(metricDef.getSubsystemAsTagsOrEmpty())
                 .tags(Arrays.asList(additionalTags))
                 .register(this.meterRegistry);
-        registeredMeters.add(timer.getId());
+        synchronized (this) {
+            registeredMeters.add(timer.getId());
+        }
         return timer;
     }
 
@@ -177,7 +187,9 @@ public class PCMetrics {
                 .tags(Arrays.asList(additionalTags))
                 .strongReference(true)
                 .register(this.meterRegistry);
-        registeredMeters.add(gauge.getId());
+        synchronized (this) {
+            registeredMeters.add(gauge.getId());
+        }
         return gauge;
     }
 
@@ -198,7 +210,9 @@ public class PCMetrics {
                 .tags(metricDef.getSubsystemAsTagsOrEmpty())
                 .tags(Arrays.asList(additionalTags))
                 .register(this.meterRegistry);
-        registeredMeters.add(distributionSummary.getId());
+        synchronized (this) {
+            registeredMeters.add(distributionSummary.getId());
+        }
         return distributionSummary;
     }
 
