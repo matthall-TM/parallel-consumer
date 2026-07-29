@@ -290,4 +290,15 @@ public class PCMetrics {
                     registeredMeters.remove(meter.getId());
                 });
     }
+
+    /**
+     * Number of currently-tracked meters (those this instance will remove from the registry on
+     * {@link #close()}). Primarily visible for testing the #859 leak fix: the leak lived in this
+     * tracking collection (Micrometer's own registry dedupes), so tests assert on this count rather
+     * than reflecting into the private field.
+     */
+    @Synchronized("metersLock")
+    public int registeredMeterCount() {
+        return registeredMeters.size();
+    }
 }

@@ -10,9 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Field;
 import java.util.Collections;
-import java.util.Set;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -22,6 +20,9 @@ import static com.google.common.truth.Truth.assertThat;
  * The bug: {@code registeredMeters} was an {@code ArrayList} that accumulated duplicate
  * {@code Meter.Id} entries every time the same meter was registered. After 3 days in
  * production with frequent offset commits, this consumed 96% of heap.
+ * <p>
+ * Assertions use the package-private {@link PCMetrics#registeredMeterCount()} accessor rather than
+ * reflecting into the private field.
  *
  * @see <a href="https://github.com/confluentinc/parallel-consumer/issues/859">#859</a>
  */
@@ -52,8 +53,7 @@ class PCMetricsTest859 {
             pcMetrics.getTimerFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_TIME);
         }
 
-        Set<?> registeredMeters = getRegisteredMeters();
-        assertThat(registeredMeters).hasSize(1);
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(1);
     }
 
     /**
@@ -66,8 +66,7 @@ class PCMetricsTest859 {
             pcMetrics.getCounterFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_USAGE, encoding);
         }
 
-        Set<?> registeredMeters = getRegisteredMeters();
-        assertThat(registeredMeters).hasSize(1);
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(1);
     }
 
     /**
@@ -79,8 +78,7 @@ class PCMetricsTest859 {
         pcMetrics.getCounterFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_USAGE, Tag.of("encoding", "BitSet"));
         pcMetrics.getCounterFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_USAGE, Tag.of("encoding", "BitSetCompressed"));
 
-        Set<?> registeredMeters = getRegisteredMeters();
-        assertThat(registeredMeters).hasSize(3);
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(3);
     }
 
     /**
@@ -91,12 +89,11 @@ class PCMetricsTest859 {
         pcMetrics.getTimerFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_TIME);
         pcMetrics.getCounterFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_USAGE, Tag.of("encoding", "RunLength"));
 
-        Set<?> registeredMeters = getRegisteredMeters();
-        assertThat(registeredMeters).hasSize(2);
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(2);
 
         pcMetrics.close();
 
-        assertThat(registeredMeters).isEmpty();
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(0);
     }
 
     /**
@@ -107,12 +104,11 @@ class PCMetricsTest859 {
     void removeMetersByPrefixShouldCleanTrackingSet() {
         pcMetrics.getTimerFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_TIME);
 
-        Set<?> registeredMeters = getRegisteredMeters();
-        assertThat(registeredMeters).hasSize(1);
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(1);
 
         pcMetrics.removeMetersByPrefixAndCommonTags(PCMetricsDef.OFFSETS_ENCODING_TIME.getName());
 
-        assertThat(registeredMeters).isEmpty();
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(0);
     }
 
     /**
@@ -125,24 +121,13 @@ class PCMetricsTest859 {
     @Test
     void trackingIsSkippedAfterClose() {
         pcMetrics.getTimerFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_TIME);
-        assertThat(getRegisteredMeters()).hasSize(1);
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(1);
 
         pcMetrics.close();
-        assertThat(getRegisteredMeters()).isEmpty();
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(0);
 
         // Register again after close - track() must skip; the tracking set stays empty.
         pcMetrics.getTimerFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_TIME);
-        assertThat(getRegisteredMeters()).isEmpty();
-    }
-
-    @SuppressWarnings("unchecked")
-    private Set<?> getRegisteredMeters() {
-        try {
-            Field field = PCMetrics.class.getDeclaredField("registeredMeters");
-            field.setAccessible(true);
-            return (Set<?>) field.get(pcMetrics);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to access registeredMeters field", e);
-        }
+        assertThat(pcMetrics.registeredMeterCount()).isEqualTo(0);
     }
 }
