@@ -115,6 +115,26 @@ class PCMetricsTest859 {
         assertThat(registeredMeters).isEmpty();
     }
 
+    /**
+     * #57: registering a meter after {@code close()} must not repopulate the tracking set. The
+     * register* path runs {@code register()} then {@code track()}; {@code track()} early-returns
+     * when closed, so a post-close registration (a shutdown-race edge) cannot re-add a stale
+     * {@code Meter.Id} to the just-cleared set. Without the {@code isClosed} guard this would leave
+     * the set at size 1.
+     */
+    @Test
+    void trackingIsSkippedAfterClose() {
+        pcMetrics.getTimerFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_TIME);
+        assertThat(getRegisteredMeters()).hasSize(1);
+
+        pcMetrics.close();
+        assertThat(getRegisteredMeters()).isEmpty();
+
+        // Register again after close - track() must skip; the tracking set stays empty.
+        pcMetrics.getTimerFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_TIME);
+        assertThat(getRegisteredMeters()).isEmpty();
+    }
+
     @SuppressWarnings("unchecked")
     private Set<?> getRegisteredMeters() {
         try {
