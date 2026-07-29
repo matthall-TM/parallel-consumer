@@ -18,12 +18,21 @@ import pl.tlinkowski.unij.api.UniLists;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 /**
- * Regression for #859 via the real rebalance path: repeated partition assign/revoke cycles must not
- * grow {@link io.confluent.parallelconsumer.metrics.PCMetrics}'s registered-meter tracking set.
- * Before the fix, {@link PartitionStateManager} created a throwaway {@code OffsetMapCodecManager} on
- * every assignment (each re-registering the offset-encoding meters) and the tracking collection was a
- * {@code List}, so the set grew unbounded across rebalances. The fix caches the codec manager (#57)
- * and dedupes the tracking set (#859).
+ * Regression for the #859 meter leak via the real rebalance path: repeated partition assign/revoke
+ * cycles must not grow {@link io.confluent.parallelconsumer.metrics.PCMetrics}'s registered-meter
+ * tracking set. Before the fix the tracking collection was a {@code List}, so the fixed-id
+ * offset-encoding meter re-registered on every assignment accumulated duplicates unbounded; the fix
+ * makes it a de-duplicating {@code Set} (#859). Verified: this test fails when the {@code Set} is
+ * reverted to a {@code List}.
+ *
+ * <p><strong>Scope:</strong> this guards the #859 tracking-set de-duplication only. It does
+ * <em>not</em> verify the #57 {@code PartitionStateManager} codec-manager caching, and cannot do so
+ * through the tracked-meter count: the {@code Set} de-dup already collapses the duplicate
+ * registrations the caching would avoid, and {@link PartitionState}'s own per-instance
+ * {@code OffsetMapCodecManager} (constructed per assignment) re-registers the same fixed-id meter
+ * regardless. Reverting the caching leaves this test green. The caching is an allocation/#233
+ * optimization, redundant for the leak, with no clean behavioural seam to assert here - see
+ * {@code docs/refactoring.md}.
  *
  * <p>Runs {@link ExecutionMode#SAME_THREAD} because {@link WorkContainer} holds static module state
  * (same reason as {@link WorkManagerTest}).

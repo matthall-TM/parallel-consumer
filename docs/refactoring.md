@@ -188,6 +188,15 @@ Do not start one casually.
 ### state/PartitionStateManager.java
 - L123 was a throwaway `OffsetMapCodecManager` per assignment (upstream #233); PR #57
   cached it (the `upstream #859` leak site), but the broader #233 refactor remains.
+- **The PSM codec-manager caching has no isolated test coverage, by nature.** Its effect
+  is masked: the `PCMetrics` `Set` de-dup already collapses the duplicate meter
+  registrations it would avoid, and `PartitionState` constructs its own per-instance
+  `OffsetMapCodecManager` per assignment anyway (registering the same fixed-id meter). So
+  the caching is an allocation/#233 optimization, redundant for the leak, and not
+  observable via the tracked-meter count (`RebalanceMetricsLeakTest` stays green if the
+  caching is reverted). A robust guard would need a construction-count seam (the manager is
+  `new`'d directly, not injected) - only worth adding if the caching becomes load-bearing,
+  e.g. under the #200 thread-model rework.
 
 ### state/WorkContainer.java
 - L42: instance field working around static state - folds into static-state removal.
