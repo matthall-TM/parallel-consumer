@@ -80,6 +80,9 @@ public class PartitionStateManager<K, V> implements ConsumerRebalanceListener {
      * Cached instance — creating throwaway OffsetMapCodecManagers on every partition assignment
      * leaked metrics (each instance registered duplicate timers/counters). See #859, #233.
      */
+    // TODO(refactor): decode-only + single-threaded today, so sharing one instance is safe; NOT
+    // thread-safe if #200 parallelises encoding. Broader #233 (split encode/decode, de-static) remains.
+    // See docs/refactoring.md.
     private final OffsetMapCodecManager<K, V> offsetMapCodecManager;
 
     public PartitionStateManager(PCModule<K, V> module, ShardManager<K, V> sm) {

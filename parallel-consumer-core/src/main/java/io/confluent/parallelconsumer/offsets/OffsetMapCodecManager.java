@@ -74,6 +74,9 @@ public class OffsetMapCodecManager<K, V> {
 
     private final PCMetrics pcMetrics;
 
+    // TODO(refactor): static + effectively set-once now the codec manager is cached (#57) - multiple
+    // PC instances in one JVM with differing InvalidOffsetMetadataHandlingPolicy would clash; make it
+    // an instance field (part of the #233 de-static work). See docs/refactoring.md.
     private static ParallelConsumerOptions.InvalidOffsetMetadataHandlingPolicy errorPolicy = ParallelConsumerOptions.InvalidOffsetMetadataHandlingPolicy.FAIL;
 
     /**

@@ -303,6 +303,8 @@ public class ShardManager<K, V> {
         shardsSizeGauge = pcMetrics.gaugeFromMetricDef(PCMetricsDef.SHARDS_SIZE,
                 this, shardManager -> shardManager.processingShards.values().stream()
                         .mapToInt(processingShard -> processingShard.getEntries().size()).sum());
+        // TODO(refactor): re-walks every shard queue, duplicating the SHARDS_SIZE traversal above
+        // (getEntries().size() is O(n)); derive both gauges from one scan. See docs/refactoring.md.
         shardsMaxSizeGauge = pcMetrics.gaugeFromMetricDef(PCMetricsDef.SHARDS_MAX_SIZE,
                 this, shardManager -> shardManager.processingShards.values().stream()
                         .mapToInt(processingShard -> processingShard.getEntries().size()).max().orElse(0));
