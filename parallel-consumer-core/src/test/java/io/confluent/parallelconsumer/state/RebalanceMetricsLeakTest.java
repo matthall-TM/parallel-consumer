@@ -1,7 +1,7 @@
 package io.confluent.parallelconsumer.state;
 
 /*-
- * Copyright (C) 2020-2024 Confluent, Inc.
+ * Copyright (C) 2020-2026 Confluent, Inc. and contributors
  */
 
 import io.confluent.parallelconsumer.ParallelConsumerOptions;

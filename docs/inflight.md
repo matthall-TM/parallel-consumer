@@ -11,6 +11,21 @@
 > *transient* working notes -- what's parked/in-flight right now. When adding a branch that maps
 > to an upstream issue/PR, record the mapping in `upstream-map.yaml`, not (only) here.
 
+## ⚠ HIGH PRIORITY — fork copyright-header policy is unresolved
+
+New source files need a copyright header, and **the two rules we have contradict each other**:
+
+- The **license-maven-plugin** `inlineHeader` (pom.xml, `license:check` runs on CI) enforces
+  `Copyright (C) 2020-<year> Confluent, Inc. and contributors`. A file that doesn't match **fails
+  CI**; `mvn license:format` will (re)write files to this Confluent header.
+- **AGENTS.md** "Copyright rules for this fork" says new fork-authored files should **not** claim
+  Confluent copyright — the exemplar `TestConventionRules.java` uses `Antony Stubbs and contributors`.
+
+You can't satisfy both. **Decide the fork copyright policy and reconcile the plugin `inlineHeader`
+with AGENTS.md.** Until then: **new files must match the plugin (Confluent … and contributors) so CI
+stays green**, and every new file's header must be set deliberately — do not copy an old file's
+header blindly (that put a stale `2020-2024 Confluent, Inc.` header on a 2026 file in PR #57).
+
 ## 0.6.0 — first fork release (off `master`)
 
 The fork's debut is the **rebrand already on `master`** (`bz.stub.parallelconsumer`, Java 8,
