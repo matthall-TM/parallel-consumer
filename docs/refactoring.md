@@ -142,15 +142,20 @@ Do not start one casually.
 - L30: prune the "keep multiple encodings for comparison" analysis-only code once
   the encoding choice is settled. L33/L35: `sneaky throws` IO handling; missing
   `max-uncommitted < Short.MAX` bound.
-- **Not thread-safe if encoding is ever parallelised (latent, tied to #200).**
+- **Shared-instance state: a latent race + a static-policy defect (both #233-adjacent).**
   Since #892/#57 the instance is *cached and shared* (per-partition `PartitionState.om`
-  for encoding; one `PartitionStateManager.offsetMapCodecManager` for decode). That is
-  correct *today* only because encoding runs single-threaded on the control thread:
-  `encodingCounters` is a plain `HashMap` mutated in `getCounterMeterForEncoding()`
-  (L256-264, encode path only) and `errorPolicy` is `static`. If the #200 thread-model
-  refactor ever parallelises encoding, these race. Fix alongside #233/#200: make
-  `encodingCounters` concurrent (or confine it) and drop the static `errorPolicy`.
-  Not a bug in the current single-threaded design.
+  for encoding; one `PartitionStateManager.offsetMapCodecManager` for decode).
+  - *Latent, tied to #200:* correct today only because encoding is single-threaded on
+    the control thread - `encodingCounters` is a plain `HashMap` mutated in
+    `getCounterMeterForEncoding()` (L256-264, encode path only). If the #200 thread
+    refactor parallelises encoding it races; make it concurrent or confine it.
+  - *Present now:* `errorPolicy` is `static` (L77), set in the ctor and read in the
+    static `decodeCompressedOffsets` (L282). #57 makes the ctor run once (at PSM
+    construction) rather than per-decode, so with **multiple PC instances in one JVM
+    using different `InvalidOffsetMetadataHandlingPolicy`** the last-constructed
+    instance's policy wins all decodes. Narrow (single-instance is unaffected) but a
+    real behaviour change - fix by making `errorPolicy` an instance field (the #233
+    de-static work).
 
 ### offsets/OffsetSimultaneousEncoder.java
 - L218: large offset ranges (→ `Integer.MAX_VALUE`) are slow - scans could be
@@ -168,6 +173,12 @@ Do not start one casually.
 
 ### offsets/OffsetDecodingError.java
 - L13: should it extend `java.lang.Error`? (exception-hierarchy design)
+
+### state/ShardManager.java
+- #905's `SHARDS_MAX_SIZE` gauge re-walks every shard queue (`getEntries().size()` is
+  O(n) on a `ConcurrentSkipListMap`), duplicating the traversal `SHARDS_SIZE` already
+  does - so each metrics scrape traverses the shard queues twice. Negligible now; if it
+  ever matters, derive both gauges from a single scan.
 
 ### state/PartitionState.java (715 lines)
 - L96: concurrent commit-data collection exists only because control/poller threads
