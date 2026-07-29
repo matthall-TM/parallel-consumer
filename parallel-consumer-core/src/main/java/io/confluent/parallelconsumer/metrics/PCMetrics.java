@@ -250,10 +250,10 @@ public class PCMetrics {
     }
 
     /**
-     * Removes the metric from the singletons meter registry.
-     * <p>
-     * Synchronized with close method to avoid concurrent modification race on shutdown between removal of partition
-     * meters on revocation and closing metrics subsystem
+     * Removes the metric from the singleton's meter registry. Delegates to the {@code metersLock}-guarded
+     * {@link #removeMeter(Meter.Id)}, which serialises removal against {@link #close()} to avoid a
+     * concurrent-modification race on shutdown (partition-meter removal on revocation vs closing the
+     * metrics subsystem).
      *
      * @param meter to remove.
      */
