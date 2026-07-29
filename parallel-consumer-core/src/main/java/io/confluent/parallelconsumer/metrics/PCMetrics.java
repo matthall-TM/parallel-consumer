@@ -222,6 +222,11 @@ public class PCMetrics {
      */
     @Synchronized("metersLock")
     private void track(Meter.Id meterId) {
+        if (this.isClosed.get()) {
+            // Racing a concurrent close(): the set was just cleared - don't re-add a stale id.
+            log.debug("Metrics subsystem closed; not tracking meter {}", meterId);
+            return;
+        }
         registeredMeters.add(meterId);
     }
 
