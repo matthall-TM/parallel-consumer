@@ -112,22 +112,28 @@ class PCMetricsTest859 {
     }
 
     /**
-     * #57: registering a meter after {@code close()} must not repopulate the tracking set. The
-     * register* path runs {@code register()} then {@code track()}; {@code track()} early-returns
-     * when closed, so a post-close registration (a shutdown-race edge) cannot re-add a stale
-     * {@code Meter.Id} to the just-cleared set. Without the {@code isClosed} guard this would leave
-     * the set at size 1.
+     * #57 shutdown race: a meter registered after {@code close()} must be left neither in the tracking
+     * set NOR orphaned in the meter registry. This models the timeout/exception shutdown path where the
+     * broker-poll thread is still alive (a rebalance/commit registering meters) while the control thread
+     * runs {@code close()}. The register* path does {@code register()} (outside the lock) then
+     * {@code track()} (under the lock); {@code track()} sees {@code isClosed} and both skips the set and
+     * removes the just-registered meter from the registry. Without the fix the tracking set stays empty
+     * but the meter is orphaned in the registry (never removed), so asserting only on the set was a
+     * false-green - hence the explicit registry assertions below.
      */
     @Test
-    void trackingIsSkippedAfterClose() {
+    void lateRegistrationAfterCloseIsNotOrphanedInRegistry() {
         pcMetrics.getTimerFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_TIME);
         assertThat(pcMetrics.registeredMeterCount()).isEqualTo(1);
 
         pcMetrics.close();
         assertThat(pcMetrics.registeredMeterCount()).isEqualTo(0);
+        assertThat(registry.getMeters()).isEmpty();
 
-        // Register again after close - track() must skip; the tracking set stays empty.
+        // Register again after close (rebalance/commit on the poll thread racing a timeout-shutdown):
+        // track() must skip the set AND undo the registration - nothing orphaned in the registry.
         pcMetrics.getTimerFromMetricDef(PCMetricsDef.OFFSETS_ENCODING_TIME);
         assertThat(pcMetrics.registeredMeterCount()).isEqualTo(0);
+        assertThat(registry.getMeters()).isEmpty(); // fails WITHOUT the fix (orphaned meter present)
     }
 }

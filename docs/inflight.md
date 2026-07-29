@@ -26,6 +26,25 @@ with AGENTS.md.** Until then: **new files must match the plugin (Confluent … a
 stays green**, and every new file's header must be set deliberately — do not copy an old file's
 header blindly (that put a stale `2020-2024 Confluent, Inc.` header on a 2026 file in PR #57).
 
+## Shutdown races under load — notes
+
+- **PCMetrics late-registration orphan — FIXED (PR #57).** On the *failing*-shutdown path only
+  (`brokerPollSubsystem.closeAndWait()` times out, or an earlier `doClose` step throws), the
+  broker-poll thread can still be alive and register a meter while the control thread runs
+  `pcMetrics.close()` from `doClose()`'s `finally`. `register()` runs outside `metersLock`, so the
+  meter reached the registry before `track()` saw `isClosed` — leaving it orphaned in the (often
+  user-supplied) registry. Fixed defensively: `PCMetrics.track()` now removes a late registration
+  under the lock instead of just skipping it. Consequence was a meter/registry leak, not a hang.
+- **⚠ Deeper structural root — NOT fixed here (belongs to the shutdown-sequence rework).**
+  `AbstractParallelEoSStreamProcessor.doClose()` runs subsystem/metrics teardown in a `finally`
+  that executes **even when the broker-poll thread was not joined** — `closeAndWait()` is in a
+  `try/catch` that swallows its `TimeoutException` (`BrokerPollSystem.java` ~`:278`), and earlier
+  unguarded steps (`processWorkCompleteMailBox`, `drain()`) can throw straight past the join. So on
+  a timeout/exception shutdown, teardown races a live poll thread. This ordering exposure is broader
+  than metrics; whoever is hardening shutdown-under-load should decide whether `doClose` must
+  guarantee the poll (and worker) threads are joined before the `finally` teardown, or guard the
+  teardown on join success.
+
 ## 0.6.0 — first fork release (off `master`)
 
 The fork's debut is the **rebrand already on `master`** (`bz.stub.parallelconsumer`, Java 8,

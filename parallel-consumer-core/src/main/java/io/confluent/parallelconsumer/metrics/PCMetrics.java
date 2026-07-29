@@ -217,14 +217,24 @@ public class PCMetrics {
     }
 
     /**
-     * Records a registered meter's id for cleanup on shutdown. Narrowly synchronized on
-     * {@link #metersLock} so the slow Micrometer {@code register()} call stays outside the lock.
+     * Records a freshly-registered meter for cleanup on shutdown - or, if a concurrent {@link #close()}
+     * has already run, removes this late registration itself so it isn't orphaned in the registry.
+     *
+     * <p>Narrowly synchronized on {@link #metersLock} so the slow Micrometer {@code register()} call in
+     * the caller stays outside the lock. Because {@code register()} runs before this, a meter can be
+     * added to the registry on the broker-poll thread (a rebalance/commit) at the moment the control
+     * thread runs {@code close()} on a timeout/exception shutdown (the one path where the poll thread
+     * isn't joined first). Deciding the meter's fate here under the lock keeps register+track atomic
+     * w.r.t. close: either it's tracked (and close removes it), or close already ran and we undo the
+     * registration now. Without this the late meter would leak in the (often user-supplied) registry.
      */
     @Synchronized("metersLock")
     private void track(Meter.Id meterId) {
         if (this.isClosed.get()) {
-            // Racing a concurrent close(): the set was just cleared - don't re-add a stale id.
-            log.debug("Metrics subsystem closed; not tracking meter {}", meterId);
+            // Racing a concurrent close(): close() has already swept the registry and won't run again,
+            // and register() ran outside this lock - so undo our late registration rather than orphan it.
+            meterRegistry.remove(meterId);
+            log.debug("Metrics subsystem closed; removed late-registered meter {}", meterId);
             return;
         }
         registeredMeters.add(meterId);
