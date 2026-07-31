@@ -2,6 +2,7 @@ package io.confluent.parallelconsumer.metrics;
 
 /*-
  * Copyright (C) 2020-2023 Confluent, Inc.
+ * Modifications Copyright (C) 2026 Antony Stubbs and contributors
  */
 
 import io.micrometer.core.instrument.*;
