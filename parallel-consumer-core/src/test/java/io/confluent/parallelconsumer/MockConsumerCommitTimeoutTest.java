@@ -36,9 +36,9 @@ import static pl.tlinkowski.unij.api.UniLists.of;
  */
 @Slf4j
 @Timeout(60000L)
-class MockConsumerTestWithCommitTimeoutException {
+class MockConsumerCommitTimeoutTest {
 
-    private final String topic = MockConsumerTestWithCommitTimeoutException.class.getSimpleName();
+    private final String topic = MockConsumerCommitTimeoutTest.class.getSimpleName();
 
     /**
      * Test that the PC can resume operation after several failures
