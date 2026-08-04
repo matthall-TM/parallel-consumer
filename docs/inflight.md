@@ -27,39 +27,21 @@
 > existing refactoring backlog, which already owns deferred work and keeps breaking changes in its
 > own release-gated section. Not here, and not in a new list. This file stays for *in-flight* work.
 
-## ⚠ HIGH PRIORITY — fork copyright-header policy is unresolved
-
-New source files need a copyright header, and **the two rules we have contradict each other**:
-
-- The **license-maven-plugin** `inlineHeader` (pom.xml, `license:check` runs on CI) enforces
-  `Copyright (C) 2020-<year> Confluent, Inc. and contributors`. A file that doesn't match **fails
-  CI**; `mvn license:format` will (re)write files to this Confluent header.
-- **AGENTS.md** "Copyright rules for this fork" says new fork-authored files should **not** claim
-  Confluent copyright — the exemplar `TestConventionRules.java` uses `Antony Stubbs and contributors`.
-
-You can't satisfy both. **Decide the fork copyright policy and reconcile the plugin `inlineHeader`
-with AGENTS.md.** Until then: **new files must match the plugin (Confluent … and contributors) so CI
-stays green**, and every new file's header must be set deliberately — do not copy an old file's
-header blindly (that put a stale `2020-2024 Confluent, Inc.` header on a 2026 file in PR #57).
-
 ## Shutdown races under load — notes
 
-- **PCMetrics late-registration orphan — FIXED (PR #57).** On the *failing*-shutdown path only
-  (`brokerPollSubsystem.closeAndWait()` times out, or an earlier `doClose` step throws), the
-  broker-poll thread can still be alive and register a meter while the control thread runs
-  `pcMetrics.close()` from `doClose()`'s `finally`. `register()` runs outside `metersLock`, so the
-  meter reached the registry before `track()` saw `isClosed` — leaving it orphaned in the (often
-  user-supplied) registry. Fixed defensively: `PCMetrics.track()` now removes a late registration
-  under the lock instead of just skipping it. Consequence was a meter/registry leak, not a hang.
-- **⚠ Deeper structural root — NOT fixed here (belongs to the shutdown-sequence rework).**
-  `AbstractParallelEoSStreamProcessor.doClose()` runs subsystem/metrics teardown in a `finally`
-  that executes **even when the broker-poll thread was not joined** — `closeAndWait()` is in a
-  `try/catch` that swallows its `TimeoutException` (`BrokerPollSystem.java` ~`:278`), and earlier
-  unguarded steps (`processWorkCompleteMailBox`, `drain()`) can throw straight past the join. So on
-  a timeout/exception shutdown, teardown races a live poll thread. This ordering exposure is broader
-  than metrics; whoever is hardening shutdown-under-load should decide whether `doClose` must
+- **⚠ Teardown can race a live broker-poll thread on a failing shutdown — open, belongs to the
+  shutdown-sequence rework.** `AbstractParallelEoSStreamProcessor.doClose()` runs subsystem/metrics
+  teardown in a `finally` that executes **even when the broker-poll thread was not joined** —
+  `closeAndWait()` is in a `try/catch` that swallows its `TimeoutException`
+  (`BrokerPollSystem.java` ~`:278`), and earlier unguarded steps (`processWorkCompleteMailBox`,
+  `drain()`) can throw straight past the join. So on a timeout/exception shutdown, teardown races a
+  live poll thread. Whoever hardens shutdown-under-load should decide whether `doClose` must
   guarantee the poll (and worker) threads are joined before the `finally` teardown, or guard the
   teardown on join success.
+  - Surfaced by the PCMetrics late-registration orphan, which PR #57 fixed *defensively* at the
+    metrics end only (`PCMetrics.track()` now removes a late registration under `metersLock`
+    instead of skipping it). The ordering exposure it revealed is broader than metrics and is
+    untouched — that is what this entry tracks.
 
 ## 0.6.0 — first fork release (off `master`)
 
@@ -707,8 +689,20 @@ all are pre-existing job/gate problems. Only three checks actually gate merge (r
   "connection refused" everywhere, no DNS. (Both sibling tests share the helper, so both assertions were
   updated.) Found bringing up the self-hosted high-CPU runner.
 
-## Copyright headers - open follow-up (2026-07-31)
+## Copyright headers - open follow-ups
 
+- **`pom.xml`'s `inlineHeader` still contradicts AGENTS.md, and its default goal rewrites files
+  (2026-08-04).** The license-maven-plugin `inlineHeader` is
+  `Copyright (C) 2020-<year> Confluent, Inc. and contributors`, while AGENTS.md and
+  `bin/check-copyright-headers.sh` require fork-original files to carry the Antony Stubbs header and
+  **forbid** a Confluent claim (`check-copyright-headers.sh:145`). This is not a CI conflict —
+  `license.mode` is `check` only under `-Pci`, and every CI Maven path passes `-Dlicense.skip`
+  (all four `bin/ci-*.sh`, plus the workflow steps), so `license:check` never runs. It is a **local**
+  footgun: `license.mode` defaults to `format`, and a mac-activated profile forces `format` too, so a
+  bare `./mvnw` on a Mac silently rewrites fork headers to Confluent. That is what put a stale
+  `2020-2024 Confluent, Inc.` header on a 2026 file in PR #57, and why `-Dlicense.skip` is the
+  standing habit. The scanner's own comment (line 27) names it. Fix: reconcile `inlineHeader` with
+  AGENTS.md, or make the default goal non-destructive.
 - **Chaos stack must pass the new header check once PR #90 merges.** The scanner
   (`bin/check-copyright-headers.sh`, policy in AGENTS.md) registers `ManagedPCInstance` as an
   upstream EXTRACTION, requiring Confluent + the `Modifications Copyright (C) 2026 Antony Stubbs
