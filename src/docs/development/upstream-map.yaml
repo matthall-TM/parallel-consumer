@@ -156,7 +156,7 @@ entries:
       List -> LinkedHashSet + prune on removal (the reporter's own suggested fix),
       and PartitionStateManager caches the OffsetMapCodecManager instead of a
       throwaway per assignment (also closes #233). Touches PCMetrics.java,
-      PartitionStateManager.java; regression test PCMetricsTest859.java + P1
+      PartitionStateManager.java; regression test PCMetrics859Test.java + P1
       hardening. PR #57 also bundles cherry-picks #893 (PartitionState offset
       accuracy) and #905 (max-shard metric) -- those are NOT part of the leak fix.
       Supersedes closed fork PR #45. Upstream #892 already fixed the per-commit

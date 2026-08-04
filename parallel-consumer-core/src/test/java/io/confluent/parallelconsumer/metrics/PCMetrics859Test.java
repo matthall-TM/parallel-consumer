@@ -26,7 +26,7 @@ import static com.google.common.truth.Truth.assertThat;
  *
  * @see <a href="https://github.com/confluentinc/parallel-consumer/issues/859">#859</a>
  */
-class PCMetricsTest859 {
+class PCMetrics859Test {
 
     private SimpleMeterRegistry registry;
     private PCMetrics pcMetrics;

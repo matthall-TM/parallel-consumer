@@ -115,7 +115,7 @@ the PR #53 branch):
   5 commits ahead of master, rebased clean, targets `master`. Fixes PCMetrics memory leak (#859):
   duplicate Micrometer meter re-registration on partition assignment/revocation. Owns `PCMetrics.java`,
   `PCMetricsDef.java`, `PartitionState.java`, `PartitionStateManager.java`, `ShardManager.java`;
-  regression test `PCMetricsTest859.java` + a P1-review-hardening pass. **Now bundles** cherry-picks
+  regression test `PCMetrics859Test.java` + a P1-review-hardening pass. **Now bundles** cherry-picks
   #893 (offset accuracy on assignment) and #905 (max-queued-records-per-shard metric) into the one PR
   rather than a stack. Supersedes the old 3-deep cherry-pick stack (closed **#42** → open-then-closed
   **#43** → closed **#45**); the old `bugs/859-pcmetrics-leak-v2` branch still exists on origin.

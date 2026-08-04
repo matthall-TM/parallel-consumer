@@ -38,7 +38,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
  * (same reason as {@link WorkManagerTest}).
  *
  * @see PartitionStateManager
- * @see io.confluent.parallelconsumer.metrics.PCMetricsTest859
+ * @see io.confluent.parallelconsumer.metrics.PCMetrics859Test
  */
 @Execution(ExecutionMode.SAME_THREAD)
 @Slf4j
