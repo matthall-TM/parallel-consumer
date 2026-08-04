@@ -7,13 +7,13 @@ Project context for AI coding agents (Claude Code, Copilot, Cursor, etc.).
 Documentation is split by *purpose*, and the split is enforced by convention rather than tooling - so
 the commonest mistake is not misreading a doc, it is **never opening it**. Before you conclude that
 some category of work is untracked, check this table. (Real example: a whole triage doc was once
-written because only `docs/inflight.md` was grepped, duplicating `docs/refactoring.md`, which had
+written because only `docs/inflight/` was grepped, duplicating `docs/refactoring.md`, which had
 owned that content all along.)
 
 | Document | Owns | Explicitly NOT for |
 |---|---|---|
 | **`AGENTS.md`** (this file) | Conventions, build/test commands, and the rules agents must follow | Work items of any kind |
-| **`docs/inflight.md`** | *Transient* cross-branch state: what is in flight on which branch/worktree, and what is parked right now | A backlog. Entries shrink or vanish when work lands |
+| **`docs/inflight/`** | *Transient* cross-branch state, **one file per item**, named `<category>-<slug>.md` (`bug-`, `test-`, `ci-`, `deps-`, `pr-`, `branch-`, `release-`, `parked-`, `next-`). Rules in [`docs/inflight/AGENTS.md`](docs/inflight/AGENTS.md) | A backlog. A file is deleted when its work lands - and **never** a committed index file, which every PR would edit |
 | **`docs/refactoring.md`** | The deferred-work backlog: internal refactors grouped by file, **breaking changes queued for the next major** in their own release-gated section, and the **triage of `TODO`/`FIXME`/`XXX` markers** | In-flight work; anything already started |
 | **`docs/TODO_INDEX.md`** | Generated inventory of every marker in the tree (`bin/todo-index.sh`, `--check` fails when stale) | Priorities - it is deliberately unsorted; triage goes in `refactoring.md` |
 | **`docs/QUARANTINED_TESTS.md`** | CI-enforced registry of quarantined tests and their owning fix PR | Tests that merely flake - quarantine requires a diagnosis |
@@ -22,9 +22,9 @@ owned that content all along.)
 | **`docs/SELF_HOSTED_RUNNER.md`** | Setup and operation of the self-hosted highcpu runner | CI policy, which lives in the workflows |
 | **`src/docs/development/upstream-map.yaml`** | **Source of truth** for fork↔upstream mapping (branch/PR → upstream issue/PR, status) | Editorial opinion - that is the `.adoc` beside it |
 | **`src/docs/development/upstream-pr-analysis.adoc`** | Editorial analysis of upstream PRs: rankings, verdicts, merge order | Facts - when they disagree, the manifest wins |
-| **`CHANGELOG.adoc`** | Release notes, the source `README.adoc` is generated from | Anything invisible to users or operators |
+| **`CHANGELOG.adoc`** | Release notes. Frozen up to `== 0.6.0.0`; later sections are generated at release time from the commit log. `README.adoc` links to it and no longer embeds it | Anything invisible to users or operators - and **not** a per-PR chore: do not add entries in a feature PR |
 
-Rule of thumb: **is it happening now** → `inflight.md`; **should happen later** → `refactoring.md`;
+Rule of thumb: **is it happening now** → `docs/inflight/`; **should happen later** → `refactoring.md`;
 **already happened** → `CHANGELOG.adoc` or `docs/solutions/`.
 
 ## Overview
@@ -184,14 +184,50 @@ stagnation (Class 2, W4's prey), drain overruns, and record loss/duplication. Ta
 
 ## Changelog
 
-`CHANGELOG.adoc` (repo root) is the source of truth for release notes; `README.adoc` regenerates from it at build/release time (never hand-edit `README.adoc` - see Code Style / the generated-README rule). **When you make a user- or operator-visible change, add a `CHANGELOG.adoc` entry in the same PR**, under `== Unreleased` (create that heading if it's missing, above the latest version), in the right subsection: `=== Breaking`, `=== Improvements`, `=== Fixes`, `=== Dependencies`, or `=== Build & CI`.
+`CHANGELOG.adoc` holds the release notes. **Nothing about it is a per-PR chore.** Do not add entries
+in a feature PR, and do not maintain an `== Unreleased` section. Everything up to and including
+`== 0.6.0.0` is hand-written and now frozen; from the next release on, each section is **generated at
+release time from the commit log** and then frozen in turn.
 
-- **Do add:** behavioural/API changes, new features or modules, user-affecting bug fixes, and *notable or coordinated* dependency refreshes or any change to a user-facing runtime dependency (especially the Kafka client) - for a library these affect the transitive dependencies and compatibility that consumers inherit.
-- **Do add (`=== Build & CI`):** notable build, CI, tooling and test-infrastructure changes. This is a deeply technical library and its own contributors/agents are a primary audience - a new CI capability, a runner/workflow, a mutation/quarantine mechanism, or a build-enforcement change is worth recording, not just buried in git history.
-- **Don't add:** routine/automated single dependency bumps (Dependabot), no-op internal refactors, and pure formatting - genuinely invisible churn. (Everything with a real effect on how the project builds, tests, releases, or behaves is fair game.)
-- **Reference convention:** a bare `#NN` refers to this fork; write `upstream #NN` for upstream references. **A user-visible entry should cite the issue it addresses** - the reported problem or request, so a reader can follow it back. Fork and upstream issues both count, and the link must be explicit (`.../issues/NN[#NN]`): a bare `#NN` is ambiguous, since GitHub numbers issues and pull requests from one sequence. **Enforced:** the `PR Checklist` gate fails a human-authored PR whose newly *added* entries under `=== Breaking` / `=== Improvements` / `=== Fixes` / `=== Examples` cite no issue. **`=== Build & CI` is exempt** - tooling work here is self-directed and usually has no issue behind it, and we do not create issues just to satisfy a changelog rule. Editing an existing entry doesn't count as adding one. If there genuinely is no issue, opt out with `changelog-ref: N/A - <reason>` on its own line in the PR body (the reason is required, and the declaration must be on its own line - a body merely quoting the syntax mid-prose does not count).
+This removes the file that every PR used to touch - it appeared in 30 of the last 30 master commits,
+dragging the generated `README.adoc` with it - and removes the ordering problem where an entry had to
+cite a PR number that did not exist when the entry was written.
 
-Keep it a changelog people actually read, not a commit log: merge related entries, drop vanity items, and write for a future reader scanning for what changed.
+### What this asks of a commit
+
+Nothing extra. The commit log is the raw material, so write it as you already should: a subject that
+says what changed and, where it matters to a user, what it changed *for them*; the diagnosis, the
+experiment and the rejected alternatives in the body. A good commit message is now doing double duty,
+which is a reason to keep writing them properly rather than a new process.
+
+### At release time
+
+An agent reads `git log <last-tag>..HEAD` - full messages, not just subjects - and drafts the release
+section. The judgement it applies, and that a human should re-apply before freezing:
+
+- **The entry test.** Can a *user or operator* observe this without reading our repo - API, behaviour,
+  performance, logs and metrics, or the published artifact? If not, it gets no entry. Most CI,
+  tooling, refactor and docs commits produce nothing, and that is correct: the changelog answers one
+  question, "should I upgrade, and will anything change for me?"
+- **One sentence, about 25 words, then the link.** Name what a reader would have *seen*, and who it
+  hits when that is not everyone - not how the bug worked. An entry that runs to a paragraph is
+  written for its author; an entry too short to tell you whether you are affected (`fix: Paused
+  consumption across multiple consumers`) is no better.
+- **Assemble as a set, not one commit at a time.** Merge related commits into a single entry, drop
+  what turned out not to matter, and rewrite for someone who was not there. This is the part a per-PR
+  entry could never do.
+- **One `=== Build & CI` entry for the whole release** - a short bullet list of the big hitters
+  (quarantine lane, chaos suite, mutation testing) that tells a reader how carefully the library is
+  tested, with the detail left to the log.
+- **Sections:** `=== Breaking`, `=== Improvements`, `=== Fixes`, `=== Dependencies`, `=== Examples`,
+  `=== Build & CI`. **Reference convention:** a bare `#NN` is this fork, `upstream #NN` is
+  confluentinc; make issue links explicit (`.../issues/NN[#NN]`), since GitHub numbers issues and PRs
+  from one sequence.
+
+**Still live, and now inert:** the `PR Checklist` gate's changelog rule
+(`.github/scripts/changelog-ref-gate.js`) fails a human PR that *adds* a `CHANGELOG.adoc` entry citing
+no issue. Since PRs no longer touch the file, it should never fire - it remains a guard for anyone
+hand-editing the frozen sections.
 
 ## PR Discipline
 
@@ -235,7 +271,7 @@ Multiple agents/sessions often work in parallel git worktrees (kept under `.clau
 - **`.worktree-owner` marker** — each worktree holds a `.worktree-owner` file at its root describing `owner`, `status`, `branch`, `pr`, and a brief `work:` line. It is **local-only** (git-ignored via `.gitignore`, so it is never committed). When you claim, hand off, or finish a worktree, write/update this file.
 - **`bin/worktree-status.sh`** — prints every worktree with its marker fields plus live process holders (via `lsof`), giving the "who's on what" view the UI lacks. Run it before starting parallel work: `bash bin/worktree-status.sh`.
 - **Before deleting a worktree**, verify it is safe: no live `lsof` holder, no uncommitted changes, and its branch content is merged or preserved. A marker `status: merged — SAFE TO DELETE` records that verification. For stronger protection, `git worktree lock --reason "..."` makes git refuse removal.
-- The higher-level map of what each branch/worktree is for lives in `docs/inflight.md`.
+- The higher-level map of what each branch/worktree is for lives in `docs/inflight/` (the `branch-` and `pr-` files).
 
 ## Documented Solutions
 
@@ -243,7 +279,7 @@ Multiple agents/sessions often work in parallel git worktrees (kept under `.clau
 
 ## Refactoring backlog
 
-Deferred internal refactors (too big/risky to fold into the change at hand) live in [`docs/refactoring.md`](docs/refactoring.md) - a versioned markdown list, grouped by file, **not** GitHub issues (overkill for a solo maintainer). When you notice one, drop a `// TODO(refactor): <one line>` marker at the spot (`grep -rn "TODO(refactor)" --include=*.java` lists them) and, if it warrants context, add an entry to the doc. **`docs/refactoring.md` also owns the triage of plain `TODO`/`FIXME`/`XXX` markers** - there are ~90 of those versus a handful using the `TODO(refactor):` convention, and they are inventoried in the generated [`docs/TODO_INDEX.md`](docs/TODO_INDEX.md) (`bin/todo-index.sh`, `--check` fails when stale). It already covers the breaking-change queue, static-state removal, offset-encoder cleanups and per-file backlogs - so write triage up here, and **do not start a parallel list** (see *Where things live* at the top). Promote an item to a branch/PR only when you actually start it; if it maps to an upstream issue, link it rather than duplicate. The doc also tracks **breaking changes queued for the next major version** in a separate, release-gated section, kept apart from the non-breaking internal refactors (those are batched for a major bump, not folded in ad hoc). This is distinct from `docs/inflight.md` (in-flight), `upstream-map.yaml` (fork↔upstream), and PR review feedback (raise on the PR).
+Deferred internal refactors (too big/risky to fold into the change at hand) live in [`docs/refactoring.md`](docs/refactoring.md) - a versioned markdown list, grouped by file, **not** GitHub issues (overkill for a solo maintainer). When you notice one, drop a `// TODO(refactor): <one line>` marker at the spot (`grep -rn "TODO(refactor)" --include=*.java` lists them) and, if it warrants context, add an entry to the doc. **`docs/refactoring.md` also owns the triage of plain `TODO`/`FIXME`/`XXX` markers** - there are ~90 of those versus a handful using the `TODO(refactor):` convention, and they are inventoried in the generated [`docs/TODO_INDEX.md`](docs/TODO_INDEX.md) (`bin/todo-index.sh`, `--check` fails when stale). It already covers the breaking-change queue, static-state removal, offset-encoder cleanups and per-file backlogs - so write triage up here, and **do not start a parallel list** (see *Where things live* at the top). Promote an item to a branch/PR only when you actually start it; if it maps to an upstream issue, link it rather than duplicate. The doc also tracks **breaking changes queued for the next major version** in a separate, release-gated section, kept apart from the non-breaking internal refactors (those are batched for a major bump, not folded in ad hoc). This is distinct from `docs/inflight/` (in-flight), `upstream-map.yaml` (fork↔upstream), and PR review feedback (raise on the PR).
 
 ## Upstream tracking
 
@@ -251,9 +287,11 @@ This is a maintained hard fork of the effectively-archived `confluentinc/paralle
 
 - **`src/docs/development/upstream-map.yaml`** — the **source of truth** for the *facts*: which fork branch/PR maps to which upstream issue/PR, its work group, and current status. Its header documents the schema. Validate/render with `scripts/upstream-map.py {validate,table,refs}`.
 - **`src/docs/development/upstream-pr-analysis.adoc`** — the *editorial* analysis (rankings, verdicts, recommended merge order). When prose and manifest disagree, **the manifest wins for facts**. Manifest entries link back to `.adoc` section anchors via `adoc_anchor`.
-- **`docs/inflight.md`** — *transient* cross-branch working notes only.
+- **`docs/inflight/`** — *transient* cross-branch working notes only, one file per item.
 
 **When you start work that maps to an upstream issue/PR, add or update its entry in `upstream-map.yaml`** (don't just note it in prose). Design follows Debian DEP-3, Yocto `Upstream-Status:`, and OpenShift's `UPSTREAM:` fork conventions.
+
+**Keeping it in sync is the agent's job, and it does not stop at "start work".** Nothing automated checks the *fork* side: `upstream-map.py validate` only checks the schema, and `upstream-sweep.sh` only watches upstream — so a manifest that says `prs: []` while a fork PR is open still passes every check, and the mapping quietly rots (a 2026-08-04 audit found five such entries). Update the entry **at every lifecycle transition of your own work**, in the same commit that causes it: opening a PR (`prs:` + `status: pr-open`), finishing on a branch without a PR (`status: ready`), merging (`merged`), releasing (`released`), abandoning (`superseded`/`wontfix`). Clear a `todo:` line when you do the thing, and add one for anything you leave behind — `upstream-map.py todo` is what a future session reads to find the loose ends. Do not park these transitions in `docs/inflight/`: those are transient notes, this manifest is the source of truth.
 
 ### Branch naming
 
