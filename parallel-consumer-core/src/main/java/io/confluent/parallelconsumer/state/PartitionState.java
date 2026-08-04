@@ -464,7 +464,7 @@ public class PartitionState<K, V> {
          * race case, there may be a higher getOffsetHighestSequentialSucceeded from the incompleteOffsets collection,
          * but it will always at lease be pessimistically correct in terms of committing offsets to the broker.
          *
-         * See upstream #200 for the complete correct solution.
+         * See <a href="https://github.com/confluentinc/parallel-consumer/issues/200">upstream #200</a> for the complete correct solution.
          */
         // use offsetHighestSucceeded instead of offsetHighestSeen to fix issue #826
         long currentOffsetHighestSeen = offsetHighestSucceeded;
@@ -495,7 +495,7 @@ public class PartitionState<K, V> {
         }
 
         try {
-            // todo refactor use of null shouldn't be needed. Is OffsetMapCodecManager stateful? remove null - upstream #233
+            // todo refactor use of null shouldn't be needed. Is OffsetMapCodecManager stateful? remove null - upstream #233 https://github.com/confluentinc/parallel-consumer/issues/233
             var offsetRange = getOffsetHighestSucceeded() - offsetOfNextExpectedMessage;
             String offsetMapPayload = om.makeOffsetMetadataPayload(offsetOfNextExpectedMessage, this);
             ratioPayloadUsedDistributionSummary.record(offsetMapPayload.length() / (double) offsetRange);

@@ -46,7 +46,7 @@ public class PCMetrics {
      * <p>A {@link LinkedHashSet} (not a {@link java.util.List}) so re-registering the same meter -
      * which happens on every offset commit, and on repeated rebalances - doesn't accumulate duplicate
      * entries. Micrometer's registry dedupes internally; only this tracking collection was growing,
-     * which was the memory leak (upstream #859).
+     * which was the memory leak (<a href="https://github.com/confluentinc/parallel-consumer/issues/859">upstream #859</a>).
      *
      * <p>All access is guarded by {@link #metersLock}: every add (via {@link #track(Meter.Id)}) and
      * every remove/iterate ({@link #close()} / {@link #removeMeter(Meter)} /
@@ -304,7 +304,7 @@ public class PCMetrics {
 
     /**
      * Number of currently-tracked meters (those this instance will remove from the registry on
-     * {@link #close()}). Primarily visible for testing the upstream #859 leak fix: the leak lived in this
+     * {@link #close()}). Primarily visible for testing the <a href="https://github.com/confluentinc/parallel-consumer/issues/859">upstream #859</a> leak fix: the leak lived in this
      * tracking collection (Micrometer's own registry dedupes), so tests assert on this count rather
      * than reflecting into the private field.
      */

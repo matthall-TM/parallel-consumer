@@ -79,10 +79,10 @@ public class PartitionStateManager<K, V> implements ConsumerRebalanceListener {
 
     /**
      * Cached instance — creating throwaway OffsetMapCodecManagers on every partition assignment
-     * leaked metrics (each instance registered duplicate timers/counters). See upstream #859, upstream #233.
+     * leaked metrics (each instance registered duplicate timers/counters). See <a href="https://github.com/confluentinc/parallel-consumer/issues/859">upstream #859</a>, <a href="https://github.com/confluentinc/parallel-consumer/issues/233">upstream #233</a>.
      */
     // TODO(refactor): decode-only + single-threaded today, so sharing one instance is safe; NOT
-    // thread-safe if upstream #200 parallelises encoding. Broader upstream #233 (split encode/decode, de-static) remains.
+    // thread-safe if upstream #200 parallelises encoding. Broader upstream #233 (split encode/decode, de-static) remains: https://github.com/confluentinc/parallel-consumer/issues/233
     // See docs/refactoring.md.
     private final OffsetMapCodecManager<K, V> offsetMapCodecManager;
 

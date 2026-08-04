@@ -18,14 +18,14 @@ import pl.tlinkowski.unij.api.UniLists;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 /**
- * Regression for the upstream #859 meter leak via the real rebalance path: repeated partition assign/revoke
+ * Regression for the <a href="https://github.com/confluentinc/parallel-consumer/issues/859">upstream #859</a> meter leak via the real rebalance path: repeated partition assign/revoke
  * cycles must not grow {@link io.confluent.parallelconsumer.metrics.PCMetrics}'s registered-meter
  * tracking set. Before the fix the tracking collection was a {@code List}, so the fixed-id
  * offset-encoding meter re-registered on every assignment accumulated duplicates unbounded; the fix
- * makes it a de-duplicating {@code Set} (upstream #859). Verified: this test fails when the {@code Set} is
+ * makes it a de-duplicating {@code Set} (<a href="https://github.com/confluentinc/parallel-consumer/issues/859">upstream #859</a>). Verified: this test fails when the {@code Set} is
  * reverted to a {@code List}.
  *
- * <p><strong>Scope:</strong> this guards the upstream #859 tracking-set de-duplication only. It does
+ * <p><strong>Scope:</strong> this guards the <a href="https://github.com/confluentinc/parallel-consumer/issues/859">upstream #859</a> tracking-set de-duplication only. It does
  * <em>not</em> verify the #57 {@code PartitionStateManager} codec-manager caching, and cannot do so
  * through the tracked-meter count: the {@code Set} de-dup already collapses the duplicate
  * registrations the caching would avoid, and {@link PartitionState}'s own per-instance

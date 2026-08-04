@@ -72,23 +72,23 @@ so a major-release prep can action them in one pass.
   (`origin/improvements/nonnull-default` @684c02a0) and add a JPMS `module-info`
   (`origin/improvements/module-info` @d74f5e8b) - both tighten the published
   contract and can break downstream callers / module-path consumers.
-- **Version-gated API work** already tracked under Cross-cutting: `upstream #186`
-  (thread-safe public APIs, labelled *ver:1.0* blocker) and `upstream #172`
+- **Version-gated API work** already tracked under Cross-cutting: [`upstream #186`](https://github.com/confluentinc/parallel-consumer/issues/186)
+  (thread-safe public APIs, labelled *ver:1.0* blocker) and [`upstream #172`](https://github.com/confluentinc/parallel-consumer/issues/172)
   (1.0 release train).
 
 ---
 
 ## Cross-cutting / architectural
 
-Large, mostly interdependent, several **undecided**. Most trace to upstream #200.
+Large, mostly interdependent, several **undecided**. Most trace to [upstream #200](https://github.com/confluentinc/parallel-consumer/issues/200).
 Do not start one casually.
 
 ### Thread model: eliminate the separate poller thread (MASSIVE, UNDECIDED)
-- **upstream #200** - "Consider a shared-nothing architecture, to reduce thread
+- **[upstream #200](https://github.com/confluentinc/parallel-consumer/issues/200)** - "Consider a shared-nothing architecture, to reduce thread
   complexity" - the canonical tracker ("the ultimate simplification would be to
-  eliminate the separate poller thread"). Would also kill the `upstream #857` deadlock class
+  eliminate the separate poller thread"). Would also kill the [`upstream #857`](https://github.com/confluentinc/parallel-consumer/issues/857) deadlock class
   (poll vs control thread on `commitCommand`).
-- Design ref: draft `upstream #270` (Partition Events). Abandoned branches:
+- Design ref: draft [`upstream #270`](https://github.com/confluentinc/parallel-consumer/issues/270) (Partition Events). Abandoned branches:
   `origin/improvements/interrupt-reason` @93a06fe0 (the interrupting-poll model - wake a
   blocking poll when work arrives), `origin/improvements/poller-bus-actor` @b1598f21 (poller
   as an actor), `origin/improvements/rebalance-messages` @49e977bf (rebalance via messages),
@@ -100,16 +100,16 @@ Do not start one casually.
 ### Decompose the God class - `AbstractParallelEoSStreamProcessor` (1533 lines)
 - Control loop + lifecycle/state machine + commit orchestration + threading +
   rebalance listener + deprecated options in one class. Design ref: draft
-  `upstream #488`. Branch `origin/refactor/state-machine` @8f90da8a (extract the lifecycle
+  [`upstream #488`](https://github.com/confluentinc/parallel-consumer/issues/488). Branch `origin/refactor/state-machine` @8f90da8a (extract the lifecycle
   state machine). Do alongside the #200 work; high risk.
 
 ### Actor / IPC message bus for commits & results
 - Replace shared-state coordination with a lightweight actor/mailbox. Design refs:
-  drafts `upstream #524` (commit-command actor), `upstream #325` (lambda actor queue
+  drafts [`upstream #524`](https://github.com/confluentinc/parallel-consumer/issues/524) (commit-command actor), [`upstream #325`](https://github.com/confluentinc/parallel-consumer/issues/325) (lambda actor queue
   IPC). Branches: `origin/improvements/lambda-actor-bus` @da7dc92c (the bus),
   `origin/improvements/commit-command-actor` @1c50225e,
   `origin/improvements/async-process-send-results-using-actor` @00f35016 (process send-results
-  via actor instead of a blocking `future.get` - relates to draft `upstream #356`),
+  via actor instead of a blocking `future.get` - relates to draft [`upstream #356`](https://github.com/confluentinc/parallel-consumer/issues/356)),
   `origin/improvements/transactions-dont-block` @17f019b8 (non-blocking tx, depends on the
   actor system), `origin/improvements/scheduled-commit` @b6f0a542,
   `origin/improvements/actor-scheduled` @4db0da0f, `origin/improvements/remove-commit-queue` @381d6997.
@@ -117,14 +117,14 @@ Do not start one casually.
 
 ### Remove static state (unblocks parallel test execution)
 - Several classes hold static state only to satisfy tests, forcing serial test
-  runs. Design refs: drafts `upstream #405` (remove static state), `upstream #126`
-  (remove static manipulation in tests) → enables `upstream #143` (parallel tests).
+  runs. Design refs: drafts [`upstream #405`](https://github.com/confluentinc/parallel-consumer/issues/405) (remove static state), [`upstream #126`](https://github.com/confluentinc/parallel-consumer/issues/126)
+  (remove static manipulation in tests) → enables [`upstream #143`](https://github.com/confluentinc/parallel-consumer/issues/143) (parallel tests).
   Branches `origin/improvements/remove-static` @c34ee4a4 and `.../remove-static-use-pcmodule` @806b505e
   (replace static state with PCModule DI). Concrete sites under the offsets/state
   files below. **Still relevant.**
 
 ### Thread-safe public API surface
-- **upstream #186** - "Ensure all PC APIs are thread safe" (labelled *blocker,
+- **[upstream #186](https://github.com/confluentinc/parallel-consumer/issues/186)** - "Ensure all PC APIs are thread safe" (labelled *blocker,
   ver:1.0*). Cross-cutting audit; pairs with the thread-model work.
 
 ### Thread-visibility findings surfaced by SpotBugs 4.10 (11, pre-existing)
@@ -145,9 +145,9 @@ Do not start one casually.
   While in `ConsumerManager`, fix the `erroneousWakups` typo.
 
 ### Performance
-- **upstream #884** - "Parallel Consumer is 30x slower than normal consumer" - the
+- **[upstream #884](https://github.com/confluentinc/parallel-consumer/issues/884)** - "Parallel Consumer is 30x slower than normal consumer" - the
   headline perf issue to characterise before/after any hot-path change.
-- Shard-count caching (O(n) scan → cached): design ref draft `upstream #530`;
+- Shard-count caching (O(n) scan → cached): design ref draft [`upstream #530`](https://github.com/confluentinc/parallel-consumer/issues/530);
   branches `origin/improvements/cache-counts` @f99e6b60, `origin/improvements/set-to-list` @7ada9918,
   `origin/improvements/headset` @3e67fe7d (cache / headSet
   the counts; "push TreeSet construction up to source"). **Concrete, still relevant.**
@@ -157,7 +157,7 @@ Do not start one casually.
 
 ## By file / module (parallel-consumer-core)
 
-### offsets/OffsetMapCodecManager.java — upstream #233 (central)
+### offsets/OffsetMapCodecManager.java — [upstream #233](https://github.com/confluentinc/parallel-consumer/issues/233) (central)
 - Encoding and decoding are conflated; the class needs a `Consumer` only for one
   decode-on-assignment method (L131), is passed `null` elsewhere, and is created as
   throwaway instances. Refactor: split encode/decode, drop the consumer dependency,
@@ -165,19 +165,19 @@ Do not start one casually.
 - L30: prune the "keep multiple encodings for comparison" analysis-only code once
   the encoding choice is settled. L33/L35: `sneaky throws` IO handling; missing
   `max-uncommitted < Short.MAX` bound.
-- **Shared-instance state: a latent race + a static-policy defect (both upstream #233-adjacent).**
-  Since upstream #892 / #57 the instance is *cached and shared* (per-partition `PartitionState.om`
+- **Shared-instance state: a latent race + a static-policy defect (both [upstream #233](https://github.com/confluentinc/parallel-consumer/issues/233)-adjacent).**
+  Since [upstream #892](https://github.com/confluentinc/parallel-consumer/issues/892) / #57 the instance is *cached and shared* (per-partition `PartitionState.om`
   for encoding; one `PartitionStateManager.offsetMapCodecManager` for decode).
-  - *Latent, tied to upstream #200:* correct today only because encoding is single-threaded on
+  - *Latent, tied to [upstream #200](https://github.com/confluentinc/parallel-consumer/issues/200):* correct today only because encoding is single-threaded on
     the control thread - `encodingCounters` is a plain `HashMap` mutated in
-    `getCounterMeterForEncoding()` (L256-264, encode path only). If the upstream #200 thread
+    `getCounterMeterForEncoding()` (L256-264, encode path only). If the [upstream #200](https://github.com/confluentinc/parallel-consumer/issues/200) thread
     refactor parallelises encoding it races; make it concurrent or confine it.
   - *Present now:* `errorPolicy` is `static` (L77), set in the ctor and read in the
     static `decodeCompressedOffsets` (L282). #57 makes the ctor run once (at PSM
     construction) rather than per-decode, so with **multiple PC instances in one JVM
     using different `InvalidOffsetMetadataHandlingPolicy`** the last-constructed
     instance's policy wins all decodes. Narrow (single-instance is unaffected) but a
-    real behaviour change - fix by making `errorPolicy` an instance field (the upstream #233
+    real behaviour change - fix by making `errorPolicy` an instance field (the [upstream #233](https://github.com/confluentinc/parallel-consumer/issues/233)
     de-static work).
 
 ### offsets/OffsetSimultaneousEncoder.java
@@ -198,19 +198,19 @@ Do not start one casually.
 - L13: should it extend `java.lang.Error`? (exception-hierarchy design)
 
 ### state/ShardManager.java
-- upstream #905's `SHARDS_MAX_SIZE` gauge re-walks every shard queue (`getEntries().size()` is
+- [upstream #905](https://github.com/confluentinc/parallel-consumer/issues/905)'s `SHARDS_MAX_SIZE` gauge re-walks every shard queue (`getEntries().size()` is
   O(n) on a `ConcurrentSkipListMap`), duplicating the traversal `SHARDS_SIZE` already
   does - so each metrics scrape traverses the shard queues twice. Negligible now; if it
   ever matters, derive both gauges from a single scan.
 
 ### state/PartitionState.java (715 lines)
 - L96: concurrent commit-data collection exists only because control/poller threads
-  share state - removed under shared-nothing (upstream #200). L491: `null` passed to
-  the codec manager (upstream #233). L327: visibility widened for legacy tests.
+  share state - removed under shared-nothing ([upstream #200](https://github.com/confluentinc/parallel-consumer/issues/200)). L491: `null` passed to
+  the codec manager ([upstream #233](https://github.com/confluentinc/parallel-consumer/issues/233)). L327: visibility widened for legacy tests.
 
 ### state/PartitionStateManager.java
-- L123 was a throwaway `OffsetMapCodecManager` per assignment (upstream #233); PR #57
-  cached it (the `upstream #859` leak site), but the broader upstream #233 refactor remains.
+- L123 was a throwaway `OffsetMapCodecManager` per assignment ([upstream #233](https://github.com/confluentinc/parallel-consumer/issues/233)); PR #57
+  cached it (the [`upstream #859`](https://github.com/confluentinc/parallel-consumer/issues/859) leak site), but the broader [upstream #233](https://github.com/confluentinc/parallel-consumer/issues/233) refactor remains.
 - **The PSM codec-manager caching has no isolated test coverage, by nature.** Its effect
   is masked: the `PCMetrics` `Set` de-dup already collapses the duplicate meter
   registrations it would avoid, and `PartitionState` constructs its own per-instance
@@ -219,7 +219,7 @@ Do not start one casually.
   observable via the tracked-meter count (`RebalanceMetricsLeakTest` stays green if the
   caching is reverted). A robust guard would need a construction-count seam (the manager is
   `new`'d directly, not injected) - only worth adding if the caching becomes load-bearing,
-  e.g. under the upstream #200 thread-model rework.
+  e.g. under the [upstream #200](https://github.com/confluentinc/parallel-consumer/issues/200) thread-model rework.
 
 ### state/WorkContainer.java
 - L42: instance field working around static state - folds into static-state removal.
@@ -250,7 +250,7 @@ Do not start one casually.
 
 ### internal/ProducerManager.java
 - L162: `syncBeginTransaction()` is `private synchronized` (locks on `this`) -
-  lock-hygiene: a dedicated private lock is safer (same idea as the PCMetrics `upstream #859`
+  lock-hygiene: a dedicated private lock is safer (same idea as the PCMetrics [`upstream #859`](https://github.com/confluentinc/parallel-consumer/issues/859)
   fix); low priority, separate concern. L265: brute-force transaction-commit retry.
 
 ### internal/DynamicLoadFactor.java
@@ -309,7 +309,7 @@ date, so if a branch is later deleted or moved we still know what it was. The
 thread-model / actor / static-state / shard-caching clusters are listed under
 Cross-cutting above; the rest:
 
-**Perf: engine & queue experiments** → mostly dead-ends; ideas for upstream #884:
+**Perf: engine & queue experiments** → mostly dead-ends; ideas for [upstream #884](https://github.com/confluentinc/parallel-consumer/issues/884):
 - `origin/features/disrupter` @9473ab39 - LMAX Disruptor engine experiment.
 - `origin/direct-ringbuffer` @c247d89c, `origin/ringbuffer-batch` @ee942830 - ring-buffer engine.
 - `origin/refactor/double-ended-queue` @58a2b997 - block on work submission to the pool
@@ -324,16 +324,16 @@ Cross-cutting above; the rest:
 - `origin/predictive-offset-payloads` @fa4a79bd - approximate in-flight per partition from the
   offset range.
 - `origin/features/least-loaded` @278cc0a5 - incomplete futures as a loading proxy (→ draft
-  `upstream #473` / issue `upstream #394`, least-loaded broker).
+  [`upstream #473`](https://github.com/confluentinc/parallel-consumer/issues/473) / issue [`upstream #394`](https://github.com/confluentinc/parallel-consumer/issues/394), least-loaded broker).
 
 **Offset encoding** → relevant to the offsets/*Encoder items above:
 - `origin/refactor/encode-with-incompletes-direct` @fa56ff18 - invoke the encoder with known
   incompletes directly instead of iterating (the `OffsetSimultaneousEncoder` L218 hot-spot).
 - `origin/refactor/continuous-encode-22` @0b98d4de, `origin/continuous-encode` @25340f89 - split
-  run-length sequence/entry; continuous encoding (draft `upstream #46`).
+  run-length sequence/entry; continuous encoding (draft [`upstream #46`](https://github.com/confluentinc/parallel-consumer/issues/46)).
 - `origin/encoders-truncate-themselves` @8d3903b9 - push truncation into the encoders.
 
-**Offsets/state classes** → tie to upstream #233 / #200:
+**Offsets/state classes** → tie to [upstream #233](https://github.com/confluentinc/parallel-consumer/issues/233) / #200:
 - `origin/refactors/offsets-class` @6916467a, `.../offsets-class-partition-state` @d79f47bd - introduce
   an `Offset` type used by `PartitionState`.
 - `origin/refactors/refactor-psm-and-ps` @e2d512b4, `origin/partition-state` @a5be4885 - PSM/PS rework.
@@ -342,7 +342,7 @@ Cross-cutting above; the rest:
 - `origin/features/producer-facade` @d7a118c0 - **DEAD-END, conclusion recorded**: "doesn't
   make sense to have a producer facade." Don't revisit.
 - `origin/features/consumer-interface` @e67833f8, `origin/refactor/interface` @400643c8 - Consumer /
-  interface naming (→ cohesive-API draft `upstream #303`).
+  interface naming (→ cohesive-API draft [`upstream #303`](https://github.com/confluentinc/parallel-consumer/issues/303)).
 - `origin/refactor/deprecate-jstream` @8a8f6508 - deprecate the JStream API (breaking removal is
   queued under *Breaking changes queued for next major version*).
 - `origin/move-cons-to-pc` @f25256cf - move the consumer into PC (old/new styles verified equal).
@@ -350,19 +350,19 @@ Cross-cutting above; the rest:
   *Breaking changes queued for next major version*).
 - `origin/improvements/nonnull-default` @684c02a0 - adopt `@ParametersAreNonnullByDefault`.
 - `origin/improvements/module-info` @d74f5e8b - add JPMS `module-info`.
-- `origin/improvements/loom` @32ebac17 - Loom/Virtual-Threads POC → **superseded by upstream #908**.
-- `origin/custom-thread-pool` @8e7f56c9 - customisable `ThreadPoolExecutor` (→ upstream #78; also
-  subsumed by `upstream #908`).
+- `origin/improvements/loom` @32ebac17 - Loom/Virtual-Threads POC → **superseded by [upstream #908](https://github.com/confluentinc/parallel-consumer/issues/908)**.
+- `origin/custom-thread-pool` @8e7f56c9 - customisable `ThreadPoolExecutor` (→ [upstream #78](https://github.com/confluentinc/parallel-consumer/issues/78); also
+  subsumed by [`upstream #908`](https://github.com/confluentinc/parallel-consumer/issues/908)).
 
 **Test infrastructure**:
 - `origin/refactor/chaos-broker` @1b9bd385, `.../chaos-broker-challage-test` @c9acb00c,
   `.../test-consumer-disconnect` @6a968074 - ChaosBroker / broker-disconnect testing (draft
-  `upstream #345`, issue `upstream #203`).
+  [`upstream #345`](https://github.com/confluentinc/parallel-consumer/issues/345), issue [`upstream #203`](https://github.com/confluentinc/parallel-consumer/issues/203)).
 - `origin/refactor/test-hardening` @16ce9727 - OOM diagnostics for `LargeVolumeInMemoryTests` at 1M.
-- `origin/refactor/empty-tests` @5f8b3dba - remove/implement the empty placeholder tests (draft `upstream #496`).
+- `origin/refactor/empty-tests` @5f8b3dba - remove/implement the empty placeholder tests (draft [`upstream #496`](https://github.com/confluentinc/parallel-consumer/issues/496)).
 - `origin/improvements/test-perf` @932210b6, `.../multi-topic-test` @dd3ad77b - test perf / multi-topic.
-- `origin/client-factory` @9636c33d - client-factory config to prevent client reuse (draft `upstream #106`).
-- `origin/slf4j-no-logger` @9c9396b8 - warn when no SLF4J logger is bound (→ `upstream #139`; UX, not a refactor).
+- `origin/client-factory` @9636c33d - client-factory config to prevent client reuse (draft [`upstream #106`](https://github.com/confluentinc/parallel-consumer/issues/106)).
+- `origin/slf4j-no-logger` @9c9396b8 - warn when no SLF4J logger is bound (→ [`upstream #139`](https://github.com/confluentinc/parallel-consumer/issues/139); UX, not a refactor).
 
 ---
 
@@ -371,15 +371,15 @@ Cross-cutting above; the rest:
 `src/docs/development/upstream-pr-analysis.adoc` Part 2 keeps the full catalogue and
 verdicts for ~53 closed-unmerged upstream PRs. The refactor/perf-relevant ones, as
 specs (not branches):
-- **Perf:** `upstream #530` (shard-count caching), `#356` (async producing, #29),
+- **Perf:** [`upstream #530`](https://github.com/confluentinc/parallel-consumer/issues/530) (shard-count caching), `#356` (async producing, #29),
   `#408` (run-length v3 with Longs), `#46` (continuous encoding), `#237` (shard starvation #236).
-- **Architecture:** `upstream #488` (God class), `#270` (shared-nothing #200),
+- **Architecture:** [`upstream #488`](https://github.com/confluentinc/parallel-consumer/issues/488) (God class), `#270` (shared-nothing #200),
   `#524` (commit actor), `#325` (lambda-actor IPC), `#271` (package restructure),
   `#303` (cohesive Consumer/Function API), `#405` (remove static state).
-- **Test infra:** `upstream #345` (ChaosBroker #203), `#126` (remove static in
+- **Test infra:** [`upstream #345`](https://github.com/confluentinc/parallel-consumer/issues/345) (ChaosBroker #203), `#126` (remove static in
   tests) → `#143` (parallel tests), `#106` (client factory), `#492`/`#494`/`#496`.
 
-Other open refactor issues: `upstream #200`, `#233`, `#290` (refactor test base),
+Other open refactor issues: [`upstream #200`](https://github.com/confluentinc/parallel-consumer/issues/200), `#233`, `#290` (refactor test base),
 `#186` (thread-safe APIs, 1.0 blocker), `#192` (unique thread names), `#78` (custom
 ThreadPoolExecutor), `#172` (1.0 release train); fork `#40` (dedupe MockConsumer* tests).
 
