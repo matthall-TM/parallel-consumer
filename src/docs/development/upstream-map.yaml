@@ -128,6 +128,7 @@ entries:
     fork:
       branches: [fix/859-metrics-leak-plus-cherrypicks, bugs/859-pcmetrics-leak-v2]
       prs: [57]
+      fork_issue: 120
       status: pr-open
     upstream:
       repo: confluentinc/parallel-consumer
@@ -191,6 +192,7 @@ entries:
     fork:
       branches: [cherry-pick/893-offset-reset, upstream-pr-893]
       prs: [57]
+      fork_issue: 121
       status: pr-open
     upstream:
       repo: confluentinc/parallel-consumer
