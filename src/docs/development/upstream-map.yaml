@@ -179,11 +179,11 @@ entries:
       status: pr-open
     upstream:
       repo: confluentinc/parallel-consumer
-      issues: []
+      issues: [894]
       prs: [893]
       related: [777, 809, 833]
       status: open
-      last_checked: 2026-07-28
+      last_checked: 2026-08-04
     forwarded:
       - url: null
         posted: null
@@ -193,6 +193,8 @@ entries:
       reset / data-loss risk on rebalance. Approved upstream, still OPEN
       (unmerged). Carried downstream, bundled into fork PR #57.
       Applied-Upstream: no (this IS the upstream PR, just not merged there).
+      Issue #894 ("Offset reset when frequent rebalancing") is named in #893's
+      own body; this entry recorded issues: [] until 2026-08-04.
 
   - id: cherry-pick-905-max-shard-metric
     group: metrics-observability
