@@ -177,7 +177,7 @@ class PartitionStateCommittedOffsetTest {
     }
 
     /**
-     * #893: the offset to commit must be computed exactly once per commit cycle. The fix threads it
+     * upstream #893: the offset to commit must be computed exactly once per commit cycle. The fix threads it
      * through a tuple returned by {@code tryToEncodeOffsets()} instead of calling
      * {@code getOffsetToCommit()} a second time in {@code createOffsetAndMetadata()} - closing a
      * dirty-read window where a concurrent {@code onSuccess} between the two reads could commit an

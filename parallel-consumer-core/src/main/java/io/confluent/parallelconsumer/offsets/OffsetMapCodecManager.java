@@ -77,7 +77,7 @@ public class OffsetMapCodecManager<K, V> {
 
     // TODO(refactor): static + effectively set-once now the codec manager is cached (#57) - multiple
     // PC instances in one JVM with differing InvalidOffsetMetadataHandlingPolicy would clash; make it
-    // an instance field (part of the #233 de-static work). See docs/refactoring.md.
+    // an instance field (part of the upstream #233 de-static work). See docs/refactoring.md.
     private static ParallelConsumerOptions.InvalidOffsetMetadataHandlingPolicy errorPolicy = ParallelConsumerOptions.InvalidOffsetMetadataHandlingPolicy.FAIL;
 
     /**
@@ -115,7 +115,7 @@ public class OffsetMapCodecManager<K, V> {
      */
     public static Optional<OffsetEncoding> forcedCodec = Optional.empty();
 
-    // todo remove consumer #233
+    // todo remove consumer - upstream #233
     public OffsetMapCodecManager(PCModule<K, V> module) {
         this.module = module;
         if (module != null){
@@ -132,7 +132,7 @@ public class OffsetMapCodecManager<K, V> {
     /**
      * Load all the previously completed offsets that were not committed
      */
-    // todo this is the only method that needs the consumer - offset encoding is being conflated with decoding upon assignment #233
+    // todo this is the only method that needs the consumer - offset encoding is being conflated with decoding upon assignment - upstream #233
     // todo make package private?
     // todo rename
     public Map<TopicPartition, PartitionState<K, V>> loadPartitionStateForAssignment(final Collection<TopicPartition> assignment) {

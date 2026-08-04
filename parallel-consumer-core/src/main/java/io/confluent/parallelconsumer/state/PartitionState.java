@@ -95,7 +95,7 @@ public class PartitionState<K, V> {
      * polling sub system - {@link BrokerPollSystem#maybeDoCommit}. The alternative to having this as a concurrent
      * collection, would be to have the control thread prepare possible commit data on every cycle, and park that data
      * so that the broker polling thread can grab it, if it wants to commit - i.e. the poller would not prepare/query
-     * the data for itself. This requirement is removed in the upcoming PR #200 Refactor: Consider a shared nothing
+     * the data for itself. This requirement is removed in the upcoming upstream PR #200 Refactor: Consider a shared nothing
      * architecture.
      *
      * @see io.confluent.parallelconsumer.offsets.BitSetEncoder for disucssion on how this is impacts per record ack
@@ -464,7 +464,7 @@ public class PartitionState<K, V> {
          * race case, there may be a higher getOffsetHighestSequentialSucceeded from the incompleteOffsets collection,
          * but it will always at lease be pessimistically correct in terms of committing offsets to the broker.
          *
-         * See #200 for the complete correct solution.
+         * See upstream #200 for the complete correct solution.
          */
         // use offsetHighestSucceeded instead of offsetHighestSeen to fix issue #826
         long currentOffsetHighestSeen = offsetHighestSucceeded;
@@ -495,7 +495,7 @@ public class PartitionState<K, V> {
         }
 
         try {
-            // todo refactor use of null shouldn't be needed. Is OffsetMapCodecManager stateful? remove null #233
+            // todo refactor use of null shouldn't be needed. Is OffsetMapCodecManager stateful? remove null - upstream #233
             var offsetRange = getOffsetHighestSucceeded() - offsetOfNextExpectedMessage;
             String offsetMapPayload = om.makeOffsetMetadataPayload(offsetOfNextExpectedMessage, this);
             ratioPayloadUsedDistributionSummary.record(offsetMapPayload.length() / (double) offsetRange);

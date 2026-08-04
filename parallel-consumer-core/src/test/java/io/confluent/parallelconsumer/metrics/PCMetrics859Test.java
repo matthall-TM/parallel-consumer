@@ -15,7 +15,7 @@ import java.util.Collections;
 import static com.google.common.truth.Truth.assertThat;
 
 /**
- * Regression tests for #859 — PCMetrics memory leak from duplicate meter registrations.
+ * Regression tests for upstream #859 — PCMetrics memory leak from duplicate meter registrations.
  * <p>
  * The bug: {@code registeredMeters} was an {@code ArrayList} that accumulated duplicate
  * {@code Meter.Id} entries every time the same meter was registered. After 3 days in
@@ -24,7 +24,7 @@ import static com.google.common.truth.Truth.assertThat;
  * Assertions use the package-private {@link PCMetrics#registeredMeterCount()} accessor rather than
  * reflecting into the private field.
  *
- * @see <a href="https://github.com/confluentinc/parallel-consumer/issues/859">#859</a>
+ * @see <a href="https://github.com/confluentinc/parallel-consumer/issues/859">upstream #859</a>
  */
 class PCMetrics859Test {
 

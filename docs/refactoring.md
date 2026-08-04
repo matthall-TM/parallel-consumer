@@ -165,19 +165,19 @@ Do not start one casually.
 - L30: prune the "keep multiple encodings for comparison" analysis-only code once
   the encoding choice is settled. L33/L35: `sneaky throws` IO handling; missing
   `max-uncommitted < Short.MAX` bound.
-- **Shared-instance state: a latent race + a static-policy defect (both #233-adjacent).**
-  Since #892/#57 the instance is *cached and shared* (per-partition `PartitionState.om`
+- **Shared-instance state: a latent race + a static-policy defect (both upstream #233-adjacent).**
+  Since upstream #892 / #57 the instance is *cached and shared* (per-partition `PartitionState.om`
   for encoding; one `PartitionStateManager.offsetMapCodecManager` for decode).
-  - *Latent, tied to #200:* correct today only because encoding is single-threaded on
+  - *Latent, tied to upstream #200:* correct today only because encoding is single-threaded on
     the control thread - `encodingCounters` is a plain `HashMap` mutated in
-    `getCounterMeterForEncoding()` (L256-264, encode path only). If the #200 thread
+    `getCounterMeterForEncoding()` (L256-264, encode path only). If the upstream #200 thread
     refactor parallelises encoding it races; make it concurrent or confine it.
   - *Present now:* `errorPolicy` is `static` (L77), set in the ctor and read in the
     static `decodeCompressedOffsets` (L282). #57 makes the ctor run once (at PSM
     construction) rather than per-decode, so with **multiple PC instances in one JVM
     using different `InvalidOffsetMetadataHandlingPolicy`** the last-constructed
     instance's policy wins all decodes. Narrow (single-instance is unaffected) but a
-    real behaviour change - fix by making `errorPolicy` an instance field (the #233
+    real behaviour change - fix by making `errorPolicy` an instance field (the upstream #233
     de-static work).
 
 ### offsets/OffsetSimultaneousEncoder.java
@@ -198,7 +198,7 @@ Do not start one casually.
 - L13: should it extend `java.lang.Error`? (exception-hierarchy design)
 
 ### state/ShardManager.java
-- #905's `SHARDS_MAX_SIZE` gauge re-walks every shard queue (`getEntries().size()` is
+- upstream #905's `SHARDS_MAX_SIZE` gauge re-walks every shard queue (`getEntries().size()` is
   O(n) on a `ConcurrentSkipListMap`), duplicating the traversal `SHARDS_SIZE` already
   does - so each metrics scrape traverses the shard queues twice. Negligible now; if it
   ever matters, derive both gauges from a single scan.
@@ -210,7 +210,7 @@ Do not start one casually.
 
 ### state/PartitionStateManager.java
 - L123 was a throwaway `OffsetMapCodecManager` per assignment (upstream #233); PR #57
-  cached it (the `upstream #859` leak site), but the broader #233 refactor remains.
+  cached it (the `upstream #859` leak site), but the broader upstream #233 refactor remains.
 - **The PSM codec-manager caching has no isolated test coverage, by nature.** Its effect
   is masked: the `PCMetrics` `Set` de-dup already collapses the duplicate meter
   registrations it would avoid, and `PartitionState` constructs its own per-instance
@@ -219,7 +219,7 @@ Do not start one casually.
   observable via the tracked-meter count (`RebalanceMetricsLeakTest` stays green if the
   caching is reverted). A robust guard would need a construction-count seam (the manager is
   `new`'d directly, not injected) - only worth adding if the caching becomes load-bearing,
-  e.g. under the #200 thread-model rework.
+  e.g. under the upstream #200 thread-model rework.
 
 ### state/WorkContainer.java
 - L42: instance field working around static state - folds into static-state removal.
