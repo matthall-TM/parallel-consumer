@@ -30,9 +30,16 @@ complaint in two classes: a log line interpolated a whole record batch, so it gr
   APIs the surviving call sites need. Also recorded in `pr-blockers-and-collisions.md` on #201's
   branch. The duplicate-code gate will not catch this: it diffs each PR against master, where
   neither copy exists yet.
-- **`UserFunctionFailureLoggingTest` must stay `@Isolated`.** It raises the level of a JVM-shared
-  logger. Without isolation it read other tests' lines *and* flooded the timing-sensitive shutdown
-  tests with DEBUG, failing `closeAfterSingleMessageShouldBeEventBasedFast` and
-  `queuedMessagesNotProcessedOrCommittedIfSubmittedDuringShutdown` - the belt-and-braces filter on
-  this test's own unique `INPUT_TOPIC` handles the reading half, but only `@Isolated` stops the
-  flooding half. If those two tests ever go intermittent again, suspect this first.
+- **Anything using `LogCapture` is touching a JVM-shared logger, and the suite runs concurrently**
+  (`junit-platform.properties` sets `parallel.mode.default=concurrent`). Two distinct hazards, and
+  they need different fixes - do not assume one implies the other:
+  - *Reading someone else's lines.* Fixed by filtering captured lines on a topic name unique to the
+    test. Both capture sites do this (`UserFunctionFailureLoggingTest` on `INPUT_TOPIC`,
+    `RemovedPartitionStateTest` on its own randomised topic). It is what lets those tests keep exact
+    counts (`hasSize(1)`) instead of relaxing to "at least one".
+  - *Flooding everyone else with DEBUG.* Only `@Isolated` fixes this, and only
+    `UserFunctionFailureLoggingTest` needs it - it holds the capture open across an `await()`, so the
+    window is seconds wide. `RemovedPartitionStateTest`'s window is a single synchronous call.
+  Without the `@Isolated`, `closeAfterSingleMessageShouldBeEventBasedFast` and
+  `queuedMessagesNotProcessedOrCommittedIfSubmittedDuringShutdown` failed. If those two go
+  intermittent again, suspect this first.
