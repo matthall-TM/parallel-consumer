@@ -5,7 +5,12 @@
 
 # Local development build - compile and run unit tests
 # Usage: bin/build.sh [extra-maven-args...]
-# Example: bin/build.sh -pl parallel-consumer-core
+# Example: bin/build.sh -pl parallel-consumer-core -am
+#
+# NB the `-am` is not optional. A bare `-pl <module>` builds a subset of the reactor, which fails the
+# enforcer's reactorModuleConvergence rule and skips the `generate-test-sources` phase that produces
+# the Google Truth assertion classes (ManagedTruth and friends) - see "Building and running the
+# tests" in AGENTS.md, and #180 / upstream #861.
 
 set -euo pipefail
 

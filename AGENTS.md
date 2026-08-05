@@ -39,10 +39,23 @@ This is a community-maintained fork of `confluentinc/parallel-consumer` (the ups
 - **Docker** (required for integration tests - TestContainers spins up Kafka brokers)
 - **Maven** via wrapper (`./mvnw`) - do not use system Maven
 
-## How to Build
+## Building and running the tests
+
+**The first command in a fresh clone is a whole-reactor build:**
 
 ```bash
-# Quick local build (compile + unit tests)
+./mvnw clean install -DskipTests
+```
+
+Then run tests however you like - the convenience scripts below wrap the usual combinations.
+**Do not start with `mvn compile`, and do not start with `mvn -pl <module> ...`** - both skip the code
+generation the test sources need, and both fail in ways that read like a broken repository rather than
+a wrong command.
+
+### Convenience scripts
+
+```bash
+# Quick local build (compile + unit tests) - full reactor
 bin/build.sh
 
 # Unit tests only (no Docker needed)
@@ -60,6 +73,85 @@ bin/ci-build.sh 3.9.1
 # Performance tests only (requires substantial hardware)
 bin/performance-test.sh
 ```
+
+Narrowing any of these to one module needs `-am` as well as `-pl`
+(`bin/build.sh -pl parallel-consumer-core -am`) - see the invocation table below.
+
+### Why: the Truth assertion classes are generated, not source
+
+The tests assert through `io.confluent.parallelconsumer.ManagedTruth` and a large family of
+`*Subject` classes. **None of these are in source control.** They are produced by
+`truth-generator-maven-plugin` (see `parallel-consumer-core/pom.xml`), bound to the
+**`generate-test-sources`** phase, and written to:
+
+```
+parallel-consumer-core/target/generated-test-sources/truth-assertions-managed/
+parallel-consumer-core/target/generated-test-sources/truth-assertions-templates/
+```
+
+That is ~155 generated `.java` files under `target/`, which is git-ignored. So they exist only after
+a build that actually reaches `generate-test-sources`. Anything earlier in the lifecycle - or any
+invocation that excludes core from the reactor - leaves them absent, and the test sources that
+`import static io.confluent.parallelconsumer.ManagedTruth.assertThat;` then fail to compile.
+
+The same phase also runs `build-helper`'s `add-test-source`, which is what puts
+`src/test-integration/java` on the test compile path - so the same mistake also produces
+`package io.confluent.parallelconsumer.integrationTests does not exist`.
+
+### The error, and what actually causes it
+
+If you are here because you searched for this (issue #180, upstream #861):
+
+```
+[ERROR] .../ProducerManagerTest.java:[42,44] cannot find symbol
+  symbol:   class ManagedTruth
+  location: package io.confluent.parallelconsumer
+[ERROR] .../ProducerManagerTest.java:[42,1] static import only from classes and interfaces
+```
+
+or, in an IDE, `io.confluent.parallelconsumer.ManagedTruth.assertThat cannot be found`.
+
+**Nothing is wrong with the repository or with your dependencies.** The generator has not run.
+
+| Invocation | Result |
+|---|---|
+| `./mvnw clean install -DskipTests` (root) | **Works.** The recommended first command - also installs core's `tests` classifier jar, which the vertx/reactor/mutiny/examples modules depend on |
+| `./mvnw test-compile` (root) | **Works.** BUILD SUCCESS across all 11 modules |
+| `./mvnw -pl <module> -am test-compile` | **Works.** `-am` ("also make") pulls the parent and core into the reactor |
+| `./mvnw -pl <module> test-compile` | **Fails** at `validate`, before compiling anything: enforcer `ReactorModuleConvergence`, *"Module parents have been found which could not be found in the reactor."* The rule carries a custom message pointing at `-am`; this is the guard working |
+| `./mvnw compile` (root) | **"Succeeds" - and is the trap.** `compile` is before `generate-test-sources`, so it exits BUILD SUCCESS having generated nothing. The failure surfaces later, as the `ManagedTruth` error, from whatever runs the tests |
+| Running a test straight from the IDE after import | **Fails** with the `ManagedTruth` error, for the same reason - see below |
+
+### In the IDE
+
+An IDE compiles test sources with its own compiler and does not run Maven's `generate-test-sources`
+for you. After importing the project:
+
+1. Run `./mvnw clean install -DskipTests` (or at minimum `./mvnw generate-test-sources`) **once, on
+   the command line**, so the generated sources exist on disk.
+2. Reimport / reload the Maven project. The generator registers its output as a test source root, so
+   the IDE picks up `truth-assertions-managed` and `truth-assertions-templates` once they are there.
+   If it does not, mark those two directories as *Test Sources Root* by hand.
+
+Repeat step 1 after anything that wipes `target/` (including the IDE's own "Rebuild Project" in some
+configurations).
+
+### If generation half-happens, `clean`
+
+`truth-generator-maven-plugin` is configured with `cleanTargetDir=false`, so it does **not** repair a
+partially-deleted output directory. Deleting `target/generated-test-sources` by hand and re-running
+`./mvnw install -DskipTests` reproducibly regenerates only 135 of the 155 files and fails with ~190
+`cannot find symbol` errors *inside the generated code itself* (`ManagedTruth.java` referencing
+`ParallelConsumerOptionsSubject`, `CommitModeSubject`, ...). Do not hand-delete parts of `target/` -
+run `./mvnw clean ...` and let it regenerate the whole set.
+
+### Related
+
+The cross-module coupling behind this is the same one as #132 (upstream #162): the vertx, reactor,
+mutiny and example modules depend on `bz.stub.parallelconsumer:parallel-consumer-core:jar:tests`,
+which does not exist until core is packaged and installed. The release pipeline's instance of this is
+already handled (`preparationGoals: clean install`, see the `maven-release-plugin` comment in
+`pom.xml`); the contributor-facing path is what this section covers.
 
 ## Module Structure
 
