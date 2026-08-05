@@ -119,8 +119,33 @@ or, in an IDE, `io.confluent.parallelconsumer.ManagedTruth.assertThat cannot be 
 | `./mvnw test-compile` (root) | **Works.** BUILD SUCCESS across all 11 modules |
 | `./mvnw -pl <module> -am test-compile` | **Works.** `-am` ("also make") pulls the parent and core into the reactor |
 | `./mvnw -pl <module> test-compile` | **Fails** at `validate`, before compiling anything: enforcer `ReactorModuleConvergence`, *"Module parents have been found which could not be found in the reactor."* The rule carries a custom message pointing at `-am`; this is the guard working |
-| `./mvnw compile` (root) | **"Succeeds" - and is the trap.** `compile` is before `generate-test-sources`, so it exits BUILD SUCCESS having generated nothing. The failure surfaces later, as the `ManagedTruth` error, from whatever runs the tests |
+| `./mvnw compile` (root) | **Fails, and misleadingly** - see below. `compile` is before `generate-test-sources`, so nothing is ever generated either way |
 | Running a test straight from the IDE after import | **Fails** with the `ManagedTruth` error, for the same reason - see below |
+
+### `./mvnw compile` looks like a broken repo, and is not
+
+`compile` is the most tempting "just check it builds" command, and it is the one whose failure tells
+you least. What it does depends on what is already in your local `~/.m2`:
+
+- **Fresh clone, no prior `install`.** It dies on module 3/11:
+
+  ```
+  [ERROR] Failed to execute goal on project parallel-consumer-vertx: Could not resolve dependencies
+  for project bz.stub.parallelconsumer:parallel-consumer-vertx:jar:0.6.0.0-SNAPSHOT: Could not find
+  artifact bz.stub.parallelconsumer:parallel-consumer-core:jar:tests:0.6.0.0-SNAPSHOT in central
+  (https://repo1.maven.org/maven2/)
+  ```
+
+  That reads like a network or repository problem. It is neither, and the artifact is not supposed to
+  be on Central: `compile` stops before `test-compile`, so core's `tests` classifier jar is never
+  produced inside this reactor run, and vertx's test-scoped dependency on it has nothing to resolve
+  against (see *Related*, below).
+
+- **After any earlier `install`.** That test-jar is now cached, so the same command exits
+  **BUILD SUCCESS having generated nothing** - the quieter trap. The failure resurfaces later as the
+  `ManagedTruth` error, from whatever runs the tests.
+
+Either way the fix is the same: use `./mvnw clean install -DskipTests`, or `./mvnw test-compile`.
 
 ### In the IDE
 

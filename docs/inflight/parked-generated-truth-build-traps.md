@@ -24,8 +24,20 @@ not taken.
 | `./mvnw test-compile` (root) | BUILD SUCCESS, 11/11 modules |
 | `./mvnw -pl parallel-consumer-core -am test-compile` | BUILD SUCCESS |
 | `./mvnw -pl parallel-consumer-core test-compile` | BUILD FAILURE, enforcer `ReactorModuleConvergence` at `validate` |
-| `./mvnw compile` (root) | BUILD SUCCESS **and generates nothing** - `generated-test-sources` does not exist afterwards |
+| `./mvnw compile` (root), empty local repo | **BUILD FAILURE** at `parallel-consumer-vertx` [3/11]: *"Could not find artifact bz.stub.parallelconsumer:parallel-consumer-core:jar:tests:0.6.0.0-SNAPSHOT in central"*. `compile` stops before `test-compile`, so core's test-jar is never built for the reactor to share |
+| `./mvnw compile` (root), test-jar already installed | BUILD SUCCESS **and generates nothing** - the truth-generator goal does not appear in core's goal list at all |
 | `./mvnw -pl parallel-consumer-core compiler:testCompile` (IDE-shaped: no lifecycle phases) | `cannot find symbol: class ManagedTruth` + `package io.confluent.parallelconsumer.integrationTests does not exist` |
+
+The two `compile` rows are the whole reason to re-read this table carefully. The first pass recorded
+only the second one, because it was run against a developer `~/.m2` that already held
+`parallel-consumer-core-0.6.0.0-SNAPSHOT-tests.jar` from an earlier `install` - so the "silent
+success" was an artefact of the machine, not the behaviour a newcomer gets. **To verify anything
+about a fresh clone, isolate the local repository**, e.g. hard-link a copy and delete the project's
+own snapshots from it (`cp -Rl ~/.m2/repository <tmp>` then
+`rm -rf <tmp>/bz/stub/parallelconsumer`, and build with `-Dmaven.repo.local=<tmp>`). That keeps the
+shared `~/.m2` intact and does not re-download third-party dependencies. Two other traps found the
+same way: `-o` (offline) changes the error text, and a stale `target/test-classes` from an earlier
+run can mask the IDE-shaped failure entirely.
 
 ## Still open
 
