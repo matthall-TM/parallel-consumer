@@ -162,6 +162,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bin/check-quarantine-owners.sh
 
+  # Release-notes renderer: seconds-fast, and the only place the CHANGELOG.adoc -> Markdown
+  # conversion is exercised before a release uses it. The self-test also renders every version
+  # section of the real CHANGELOG.adoc, so a section written with AsciiDoc the renderer will not
+  # convert fails here, on the PR that wrote it - not on the release page (#197).
+  release-notes:
+    if: github.event_name == 'pull_request'
+    name: "release: notes renderer"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Self-test bin/release-notes.py against synthetic and real changelogs
+        run: bash bin/test-release-notes.sh
+
   # Experimental Kafka 4.x compatibility check. Non-blocking.
   # DISABLED pending the Kafka 4.x migration work: the experimental 4.x build currently fails and just adds
   # a red X of noise to every PR (it is continue-on-error, so it never gated merges). Re-enable by restoring

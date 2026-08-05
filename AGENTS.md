@@ -180,7 +180,7 @@ stagnation (Class 2, W4's prey), drain overruns, and record loss/duplication. Ta
 
 ## CI
 
-- **`.github/workflows/maven.yml`** — Build and test on every push/PR. PRs run two tiers in parallel: (1) split suites on default Kafka 3.9.1 for fast feedback (`bin/ci-unit-test.sh`, `bin/ci-integration-test.sh`, `bin/performance-test.sh`), and (2) an experimental Kafka 4.x compatibility check (`bin/ci-build.sh`). A seconds-fast "Quarantine Audit" job enforces the quarantine registry on every PR; the `@Quarantined` lane itself runs non-gating on every PR push and every push to master (+ dispatch) in its own workflow (`quarantine-lane.yml`) — see Testing. Push to master runs a single full build on default Kafka version via `bin/ci-build.sh` to gate SNAPSHOT publishing. All jobs use explicit `cache/restore` with rotating keys from the `prepare-deps` job - never `setup-java cache: 'maven'`. Includes SpotBugs, duplicate detection, mutation testing (PIT), and dependency vulnerability scanning on PRs.
+- **`.github/workflows/maven.yml`** — Build and test on every push/PR. PRs run two tiers in parallel: (1) split suites on default Kafka 3.9.1 for fast feedback (`bin/ci-unit-test.sh`, `bin/ci-integration-test.sh`, `bin/performance-test.sh`), and (2) an experimental Kafka 4.x compatibility check (`bin/ci-build.sh`). A seconds-fast "Quarantine Audit" job enforces the quarantine registry on every PR; the `@Quarantined` lane itself runs non-gating on every PR push and every push to master (+ dispatch) in its own workflow (`quarantine-lane.yml`) — see Testing. Push to master runs a single full build on default Kafka version via `bin/ci-build.sh` to gate SNAPSHOT publishing. All jobs use explicit `cache/restore` with rotating keys from the `prepare-deps` job - never `setup-java cache: 'maven'`. Includes SpotBugs, duplicate detection, mutation testing (PIT), and dependency vulnerability scanning on PRs. A seconds-fast "release: notes renderer" job self-tests `bin/release-notes.py` and renders every `CHANGELOG.adoc` section, so release notes break on the PR that wrote them, not on the release page.
 - **`.github/workflows/publish.yml`** — Publishes to Maven Central on every push to `master`. The pom.xml version is the source of truth: `-SNAPSHOT` versions deploy as snapshots, non-snapshot versions deploy as full releases (and create a git tag + GitHub release).
 - **`.github/workflows/copyright.yml`** — Copyright-header conformance via `bin/check-copyright-headers.sh` (runs its self-test `bin/test-check-copyright-headers.sh` first, then the real scan) on every push/PR. GitHub-hosted; needs `fetch-depth: 0` so the fork-point commit is in history.
 - **`.github/workflows/claude-code-review.yml`** — Automated PR review. The job ends with a gate,
@@ -235,6 +235,11 @@ section. The judgement it applies, and that a human should re-apply before freez
   `=== Build & CI`. **Reference convention:** a bare `#NN` is this fork, `upstream #NN` is
   confluentinc; make issue links explicit (`.../issues/NN[#NN]`), since GitHub numbers issues and PRs
   from one sequence.
+- **The section IS the GitHub Release body**, rendered to Markdown by `bin/release-notes.py` (below),
+  so write it in the AsciiDoc that renderer converts: headings, `*`/`**` bullets, `. ` ordered lists,
+  `link:`/URL macros, `*bold*`, `` `mono` ``, `NOTE::`, `+` continuations, `//` comments. Source
+  blocks, tables, anchors, block attributes, includes and xrefs are **rejected** - the renderer fails
+  rather than ship mangled markup, and CI runs it over every section of the file on each PR.
 
 **Still live, and now inert:** the `PR Checklist` gate's changelog rule
 (`.github/scripts/changelog-ref-gate.js`) fails a human PR that *adds* a `CHANGELOG.adoc` entry citing
@@ -268,6 +273,15 @@ commit; see `docs/plans/2026-07-28-release-pipeline-hardening.md`).
 
 Snapshots publish automatically on every push to `master` (`publish.yml`). Workflows: `release.yml`
 (release), `publish.yml` (snapshot-only).
+
+**Release notes.** The GitHub Release body is the version's `CHANGELOG.adoc` section, converted to
+Markdown by `bin/release-notes.py` (`bin/release-notes.py 0.6.0.0` prints exactly what will be
+published). `release.yml` renders it **before** it commits, tags, deploys or publishes anything, and
+**fails the release** if the section is missing, empty, or written in AsciiDoc the renderer will not
+convert — it never substitutes `--generate-notes`, because an auto-generated commit list is
+indistinguishable from the curated notes having silently vanished, which is how releases ended up with
+no readable body (#197). A dry run rehearses the render and prints the result to the job summary. See
+*Changelog* above for the AsciiDoc subset a section may use.
 
 **Required GitHub repo secrets:**
 - `RELEASE_PAT` — fine-grained PAT (repo **Contents: write**) owned by a repo admin, so `release:prepare`
