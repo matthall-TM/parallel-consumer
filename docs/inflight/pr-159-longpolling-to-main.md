@@ -1,15 +1,15 @@
 # `LongPollingMockConsumer` moved to the main artefact (#159 / upstream #526)
 
-Branch `refactor/159-longpolling-to-main`. What a reviewer/next session cannot get from `gh` or the
-diff.
+PR #202, branch `refactor/159-longpolling-to-main`. What a reviewer/next session cannot get from `gh`
+or the diff.
 
 ## #40 is queued behind this, deliberately
 
 Fork **#40** (dedupe the `MockConsumer*` tests) was held until this lands, because both touch
 `MockConsumerTest`, `MockConsumerCommitTimeoutTest`, `MockConsumerEarlyCloseTest` and
 `MockConsumerSaslAuthenticationTest`. This branch turned out to need **no source edits at all** in
-those four (the FQN is unchanged - see below), so the collision is now cheap either way. **Unblock
-#40 the moment this merges.**
+those four (the FQN is unchanged - see below), so the collision never materialised. **Unblock #40 the
+moment #202 merges.**
 
 ## The package was deliberately NOT changed
 

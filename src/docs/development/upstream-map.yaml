@@ -350,8 +350,8 @@ entries:
     summary: Move LongPollingMockConsumer out of the test-jar into the main artefact
     fork:
       branches: [refactor/159-longpolling-to-main]
-      prs: []
-      status: ready
+      prs: [202]
+      status: pr-open
     upstream:
       repo: confluentinc/parallel-consumer
       issues: [526]
@@ -364,7 +364,8 @@ entries:
         posted: null
     adoc_anchor: part3-cat11-build
     todo:
-      - "Unblock fork #40 (dedupe the MockConsumer* tests) as soon as this merges -- it was held for the file collision"
+      - "Merge fork PR #202"
+      - "Unblock fork #40 (dedupe the MockConsumer* tests) as soon as #202 merges -- it was held for the file collision"
       - "Post the upstream backlink to #526 once this is merged"
     notes: >
       Fork issue #159 mirrors upstream #526. Pure relocation:
