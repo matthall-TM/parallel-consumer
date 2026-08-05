@@ -501,7 +501,7 @@ entries:
   - id: upstream-pr-log-noise
     group: logging-ux
     summary: Trim noisy user-function / RemovedPartitionState logging
-    fork: {branches: [fix/log-verbosity-batch], prs: [], status: ready}
+    fork: {branches: [fix/log-verbosity-batch], prs: [203], status: pr-open}
     upstream: {repo: confluentinc/parallel-consumer, issues: [631, 640], prs: [918, 919], related: [629], status: open, last_checked: 2026-07-28}
     forwarded: [{url: null, posted: null}]
     adoc_anchor: null
