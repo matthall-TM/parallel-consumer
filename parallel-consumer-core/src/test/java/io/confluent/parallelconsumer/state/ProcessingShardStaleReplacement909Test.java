@@ -1,7 +1,7 @@
 package io.confluent.parallelconsumer.state;
 
 /*-
- * Copyright (C) 2020-2026 Confluent, Inc. and contributors
+ * Copyright (C) 2026 Antony Stubbs and contributors
  */
 
 import io.confluent.parallelconsumer.internal.PCModuleTestEnv;
@@ -30,7 +30,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
  * @see ProcessingShard#addWorkContainer(WorkContainer)
  */
 @Slf4j
-class ProcessingShardStaleReplacementTest909 {
+class ProcessingShardStaleReplacement909Test {
 
     ModelUtils mu = new ModelUtils();
     WorkManager<String, String> wm;
