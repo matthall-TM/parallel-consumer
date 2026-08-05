@@ -472,7 +472,7 @@ entries:
   - id: issue-162-861-906-build-friction
     group: build-tooling
     summary: Contributor-friction build/CI issues
-    fork: {branches: [docs/180-build-recipe], prs: [], status: in-progress}
+    fork: {branches: [docs/180-build-recipe], prs: [200], status: pr-open}
     upstream: {repo: confluentinc/parallel-consumer, issues: [162, 861, 906], prs: [], related: [901], status: open, last_checked: 2026-07-28}
     forwarded: [{url: null, posted: null}]
     adoc_anchor: part3-cat11-build
