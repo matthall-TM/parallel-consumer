@@ -2,8 +2,10 @@ package io.confluent.parallelconsumer;
 
 /*-
  * Copyright (C) 2020-2022 Confluent, Inc.
+ * Modifications Copyright (C) 2026 Antony Stubbs and contributors
  */
 
+import io.confluent.csid.utils.RecordBatchSummary;
 import io.confluent.parallelconsumer.internal.ProducerManager;
 import io.confluent.parallelconsumer.state.WorkContainer;
 import lombok.Getter;
@@ -51,6 +53,21 @@ public class PollContextInternal<K, V> {
      */
     public List<WorkContainer<K, V>> getWorkContainers() {
         return streamWorkContainers().collect(Collectors.toList());
+    }
+
+    /**
+     * A short, <b>bounded</b> description of the records in this context - topic-partitions, record counts and offset
+     * ranges - for log lines that must not grow with the batch size.
+     * <p>
+     * {@link #toString()} renders every record (keys and values included), which made the user-function failure log
+     * long enough for log tooling to truncate it (#170 / upstream #640). Use this in the message, and leave the full
+     * object for {@code DEBUG}.
+     *
+     * @return e.g. {@code 3 records across 2 partitions: my-topic-0: 2 records, offsets 5-6; my-topic-1: 1 record,
+     * offset 9}
+     */
+    public String summariseForLog() {
+        return RecordBatchSummary.summariseOffsets(pollContext.getOffsets());
     }
 
 }

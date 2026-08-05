@@ -5,9 +5,7 @@ package io.confluent.parallelconsumer;
  */
 
 import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
+import io.confluent.csid.utils.LogCapture;
 import io.confluent.parallelconsumer.integrationTests.AmbientProbeExtension;
 import io.confluent.parallelconsumer.integrationTests.NoAmbientProbe;
 import io.confluent.parallelconsumer.integrationTests.chaostests.ProgressProbe;
@@ -17,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junitpioneer.jupiter.ClearSystemProperty;
 import org.junitpioneer.jupiter.SetSystemProperty;
-import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Method;
 import java.time.Instant;
@@ -26,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import static com.google.common.truth.Truth.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -232,15 +228,11 @@ class AmbientProbeExtensionTest {
         assertThat(observer.isObserverMode()).isTrue();
         assertThat(chaos.isObserverMode()).isFalse();
 
-        var probeLogger = (Logger) LoggerFactory.getLogger(ProgressProbe.class);
-        var appender = new ListAppender<ILoggingEvent>();
-        appender.start();
-        probeLogger.addAppender(appender);
-        try {
+        List<String> errors;
+        try (var logs = LogCapture.of(ProgressProbe.class)) {
             violate(observer, "AMBIENT_SYNTHETIC: observer violation");
             violate(chaos, "CHAOS_SYNTHETIC: chaos violation");
-        } finally {
-            probeLogger.detachAppender(appender);
+            errors = logs.messagesAt(Level.ERROR);
         }
 
         // violations are recorded identically in both modes...
@@ -249,11 +241,8 @@ class AmbientProbeExtensionTest {
 
         // ...but only chaos mode reports at ERROR - the ambient observer is silent on a green test
         // (its violations surface through the failure-time autopsy instead)
-        List<ILoggingEvent> errors = appender.list.stream()
-                .filter(event -> event.getLevel() == Level.ERROR)
-                .collect(Collectors.toList());
         assertThat(errors).hasSize(1);
-        assertThat(errors.get(0).getFormattedMessage()).contains("CHAOS_SYNTHETIC");
+        assertThat(errors.get(0)).contains("CHAOS_SYNTHETIC");
     }
 
     // --- helpers ---

@@ -2,9 +2,11 @@ package io.confluent.parallelconsumer.state;
 
 /*-
  * Copyright (C) 2020-2023 Confluent, Inc.
+ * Modifications Copyright (C) 2026 Antony Stubbs and contributors
  */
 
 import io.confluent.csid.utils.KafkaUtils;
+import io.confluent.csid.utils.RecordBatchSummary;
 import io.confluent.parallelconsumer.ParallelConsumerOptions;
 import io.confluent.parallelconsumer.internal.EpochAndRecordsMap;
 import io.confluent.parallelconsumer.internal.PCModule;
@@ -62,10 +64,19 @@ public class RemovedPartitionState<K, V> extends PartitionState<K, V> {
         return null;
     }
 
+    /**
+     * Logs a <em>bounded</em> summary of what was dropped - the topic-partition, the record count and the offset
+     * range, which is what an operator needs to correlate the drop with a rebalance. The batch itself scales with
+     * {@code max.poll.records}, so interpolating it here produced a line that log tooling truncated (#169 / upstream
+     * #631); it is still available in full at {@code DEBUG}.
+     */
     @Override
     public void maybeRegisterNewPollBatchAsWork(@NonNull EpochAndRecordsMap<K, V>.RecordsAndEpoch recordsAndEpoch) {
         // no-op
-        log.warn("Dropping polled record batch for partition no longer assigned. WC: {}", recordsAndEpoch);
+        log.warn("Dropping polled record batch for partition no longer assigned: {} (epoch at poll: {})",
+                RecordBatchSummary.summariseRecords(recordsAndEpoch.getTopicPartition(), recordsAndEpoch.getRecords()),
+                recordsAndEpoch.getEpochOfPartitionAtPoll());
+        log.debug("Dropped polled record batch in full: {}", recordsAndEpoch);
     }
 
     /**

@@ -2,6 +2,7 @@ package io.confluent.parallelconsumer.internal;
 
 /*-
  * Copyright (C) 2020-2024 Confluent, Inc.
+ * Modifications Copyright (C) 2026 Antony Stubbs and contributors
  */
 
 import io.confluent.csid.utils.SupplierUtils;
@@ -1351,13 +1352,15 @@ public abstract class AbstractParallelEoSStreamProcessor<K, V> implements Parall
         } catch (Exception e) {
             // handle fail
             var cause = e.getCause();
+            // summary not the whole context: the full render grows with the batch and gets truncated (#170)
             String msg = msg("Exception caught in user function running stage, registering WC as failed, returning to" +
-                    " mailbox. Context: {}", context, e);
+                    " mailbox. Context: {}", context.summariseForLog(), e);
             if (cause instanceof PCRetriableException) {
                 log.debug("Explicit " + PCRetriableException.class.getSimpleName() + " caught, logging at DEBUG only. " + msg, e);
             } else {
                 log.error(msg, e);
             }
+            log.debug("Full context of the batch that failed in the user function: {}", context);
 
             for (var wc : workContainerBatch) {
                 wc.onUserFunctionFailure(e);

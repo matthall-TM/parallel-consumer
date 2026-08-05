@@ -501,8 +501,8 @@ entries:
   - id: upstream-pr-log-noise
     group: logging-ux
     summary: Trim noisy user-function / RemovedPartitionState logging
-    fork: {branches: [], prs: [], status: none}
-    upstream: {repo: confluentinc/parallel-consumer, issues: [640], prs: [918, 919], related: [629, 631], status: open, last_checked: 2026-07-28}
+    fork: {branches: [fix/log-verbosity-batch], prs: [], status: ready}
+    upstream: {repo: confluentinc/parallel-consumer, issues: [631, 640], prs: [918, 919], related: [629], status: open, last_checked: 2026-07-28}
     forwarded: [{url: null, posted: null}]
     adoc_anchor: null
     notes: >
@@ -510,6 +510,12 @@ entries:
       full PollContext to DEBUG (fixes #640); #918 trims noisy WARN in
       RemovedPartitionState to topic-partition + size + epoch. Low-effort log
       cleanup; pairs with upstream issues #629/#631 (adoc Part 3 category 8).
+      2026-08-05: fixed on the fork (mirrors #169/#170) by branch
+      fix/log-verbosity-batch - written independently of #918/#919, which are
+      unmerged upstream and predate this fork's internals. Both lines now carry a
+      bounded summary (io.confluent.csid.utils.RecordBatchSummary) with the full
+      object left at DEBUG.
+    todo: backlink upstream #631/#640 once the fork PR merges.
 
   - id: issue-902-freshest-record-key-order
     group: features
