@@ -23,3 +23,16 @@ complaint in two classes: a log line interpolated a whole record batch, so it gr
 - **Collision surface is deliberately tiny.** `AbstractParallelEoSStreamProcessor.java` is also
   touched by #29, #31, #51 and #57, so the change there is two lines (a `.summariseForLog()` call and
   a `DEBUG` line); the logic lives in `PollContextInternal` and `RecordBatchSummary` instead.
+- **`LogCapture` exists twice, on purpose - do not merge both.** `fix/155-load-factor-noise` (#201)
+  independently added a near-identical `io.confluent.csid.utils.LogCapture`. Neither copy is on
+  master, so neither PR can reconcile it against the other. **Whichever of #201 and #203 merges
+  second deletes its own copy and uses the one already on master**, keeping whichever of the two
+  APIs the surviving call sites need. Also recorded in `pr-blockers-and-collisions.md` on #201's
+  branch. The duplicate-code gate will not catch this: it diffs each PR against master, where
+  neither copy exists yet.
+- **`UserFunctionFailureLoggingTest` must stay `@Isolated`.** It raises the level of a JVM-shared
+  logger. Without isolation it read other tests' lines *and* flooded the timing-sensitive shutdown
+  tests with DEBUG, failing `closeAfterSingleMessageShouldBeEventBasedFast` and
+  `queuedMessagesNotProcessedOrCommittedIfSubmittedDuringShutdown` - the belt-and-braces filter on
+  this test's own unique `INPUT_TOPIC` handles the reading half, but only `@Isolated` stops the
+  flooding half. If those two tests ever go intermittent again, suspect this first.
