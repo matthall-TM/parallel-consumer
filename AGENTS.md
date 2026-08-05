@@ -283,6 +283,13 @@ indistinguishable from the curated notes having silently vanished, which is how 
 no readable body (#197). A dry run rehearses the render and prints the result to the job summary. See
 *Changelog* above for the AsciiDoc subset a section may use.
 
+**Dispatch inputs are env-bound, never interpolated into a `run:` block.** `release.yml` binds
+`releaseVersion`/`developmentVersion`/`dryRun` to `RELEASE_VERSION`/`DEVELOPMENT_VERSION`/`DRY_RUN`
+once at job level, and every shell step reads `"$RELEASE_VERSION"`. `${{ }}` is substituted textually
+into the script *before* bash parses it, so an input containing shell metacharacters would be injected
+as code; env binding passes it as data. Keep new steps to this pattern — `if:`/`with:` expressions are
+evaluated by Actions rather than a shell, so those correctly keep using `${{ }}`.
+
 **Required GitHub repo secrets:**
 - `RELEASE_PAT` — fine-grained PAT (repo **Contents: write**) owned by a repo admin, so `release:prepare`
   can push to `master`; the **"Repository admin" role must be in the master ruleset's bypass list**.
