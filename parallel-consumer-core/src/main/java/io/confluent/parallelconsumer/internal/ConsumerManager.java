@@ -154,10 +154,25 @@ public class ConsumerManager<K, V> {
         }
     }
 
+    /**
+     * Commits, retrying the transient failures for as long as the configured budget allows.
+     * <p>
+     * {@code startedTime} is captured <b>once, for the whole call</b> - matching
+     * {@link #poll(Duration)}'s {@code pollStarted} - because the budgets it feeds
+     * ({@code offsetCommitTimeout}, {@code saslAuthenticationRetryTimeout}) are budgets for
+     * committing these offsets, not for one attempt at it. Capturing it inside the retry loop reset
+     * the budget on every attempt, so whenever an attempt failed faster than the budget the
+     * comparison could never become false and this retried forever with no backoff - see
+     * {@code ConsumerManagerCommitRetryBudgetTest}. That is reachable with ordinary settings: it needs
+     * only {@code default.api.timeout.ms} below {@code offsetCommitTimeout}, and it strands the
+     * broker-poll thread inside this method, which surfaces to the user as the unrelated-looking
+     * "Timeout waiting for commit response" (#177, upstream #833).
+     */
     public void commitSync(final Map<TopicPartition, OffsetAndMetadata> offsetsToSend) {
         // we don't want to be woken up during a commit, only polls
         boolean inProgress = true;
         noWakeups++;
+        Instant startedTime = Instant.now();
         while (inProgress) {
             try {
                 pendingRequests.addAndGet(1L);
@@ -165,7 +180,6 @@ public class ConsumerManager<K, V> {
                 //allow to try to commit at least once during close / shutdown regardless of the signal.
                 while (tryCount == 0 || !closeInProgressSignal.getAsBoolean()) {
                     tryCount++;
-                    Instant startedTime = Instant.now();
                     try {
                         consumer.commitSync(offsetsToSend);
                         // break when offset commit is okay. Do not throw exception to main threads

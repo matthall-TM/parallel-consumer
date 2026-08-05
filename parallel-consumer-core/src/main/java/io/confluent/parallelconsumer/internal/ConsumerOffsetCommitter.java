@@ -138,6 +138,16 @@ public class ConsumerOffsetCommitter<K, V> extends AbstractOffsetCommitter<K, V>
         CommitRequest request;
     }
 
+    /**
+     * Waits for the broker-poll thread to answer a commit request.
+     * <p>
+     * A timeout here is almost never about the commit being slow: the broker-poll thread is the
+     * <em>only</em> producer of commit responses, so if it has died, every call lands here and waits
+     * out the full timeout. The message says so, because on its own it sent users looking in the wrong
+     * place for years (#177, upstream #833). {@link AbstractParallelEoSStreamProcessor} additionally
+     * supervises the poller on this failure path so the poller's actual exception, when there is one,
+     * is what gets reported.
+     */
     private void commitAndWait() {
         // request
         CommitRequest commitRequest = requestCommitInternal();
@@ -151,10 +161,17 @@ public class ConsumerOffsetCommitter<K, V> extends AbstractOffsetCommitter<K, V>
 
             try {
                 log.debug("Waiting on a commit response");
-                Duration timeout = AbstractParallelEoSStreamProcessor.DEFAULT_TIMEOUT;
                 CommitResponse take = commitResponseQueue.poll(commitTimeout.toMillis(), TimeUnit.MILLISECONDS); // blocks, drain until we find our response
                 if (take == null) {
-                    throw InternalRuntimeException.msg("Timeout waiting for commit response {} to request {}", timeout, commitRequest);
+                    // report the timeout actually waited (offsetCommitTimeout). This used to
+                    // interpolate the unrelated constant DEFAULT_TIMEOUT, so every one of these
+                    // errors claimed PT30S no matter what the option was set to - overstating the
+                    // default by 3x and making the number useless as a diagnostic.
+                    throw InternalRuntimeException.msg(
+                            "Timeout waiting for commit response {} to request {} - the broker poll thread, " +
+                                    "which is the only producer of commit responses, has probably died; look for an " +
+                                    "earlier error from it",
+                            commitTimeout, commitRequest);
                 }
                 waitingOnCommitResponse = take.getRequest().getId() != commitRequest.getId();
             } catch (InterruptedException e) {

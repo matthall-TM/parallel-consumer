@@ -1,0 +1,308 @@
+package io.confluent.parallelconsumer;
+
+/*-
+ * Copyright (C) 2026 Antony Stubbs and contributors
+ */
+
+import io.confluent.parallelconsumer.internal.InternalRuntimeException;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.MockConsumer;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.clients.consumer.OffsetResetStrategy;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.errors.AuthorizationException;
+import org.apache.kafka.common.errors.RebalanceInProgressException;
+import org.awaitility.Awaitility;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static com.google.common.truth.Truth.assertThat;
+import static pl.tlinkowski.unij.api.UniLists.of;
+
+/**
+ * "{@code InternalRuntimeException: Timeout waiting for commit response}" as users actually meet it -
+ * #177, upstream #833: a consumer that runs for a while under a high failure rate across many keys and
+ * then exits with that message.
+ * <p>
+ * The message is a <b>symptom</b>, and this class pins both halves of that:
+ * <ol>
+ *     <li>the trigger must not happen - a commit rejected mid-rebalance is deferred, so the
+ *         broker-poll thread survives and no waiter ever times out
+ *         ({@link #aRebalanceStormUnderAHighFailureRateNeitherStallsNorKillsTheConsumer()});</li>
+ *     <li>when the poll thread dies for some <em>other</em> reason, the user must be told what that
+ *         reason was rather than being handed the timeout, which names neither the failing subsystem
+ *         nor the failure ({@link #aDeadPollThreadReportsItsOwnCauseNotTheCommitResponseTimeout()}).</li>
+ * </ol>
+ * The second is the part the fixes for the known triggers could never cover: they removed two ways to
+ * kill that thread, and every remaining way still produced the same uninformative message.
+ * <p>
+ * Deliberately not a subclass of {@link CommitRejectionTestBase}. That base pins a different property
+ * - one rejection reason at a time, rejected only at start-up, asserting the offsets are not recorded
+ * as successful - on a workload (ten records, one key, no retries) chosen to isolate it. What is under
+ * test here is the reported <em>workload</em>: rejections recurring for the whole run against a large
+ * backlog of retrying records, where a fix that deferred a commit but never re-requested one would
+ * pass the base and stall here.
+ */
+@Slf4j
+@Timeout(180)
+class CommitResponseTimeoutSymptomTest {
+
+    private static final String TOPIC = CommitResponseTimeoutSymptomTest.class.getSimpleName();
+
+    /** As reported: a thousand keys. Each is its own shard under {@link ParallelConsumerOptions.ProcessingOrder#KEY}. */
+    private static final int KEYS = 1000;
+
+    private static final int PARTITIONS = 4;
+
+    /** As reported: about half the records fail. Every second key fails its first attempt. */
+    private static final int FAILING_KEY_MODULO = 2;
+
+    /** The group rebalances constantly, so a commit keeps landing inside one. */
+    private static final int REJECT_EVERY_NTH_COMMIT = 3;
+
+    /**
+     * The report is of a consumer that "runs for a while" before dying, so the records arrive over
+     * time rather than in one batch. Fed in one go the whole backlog drains inside about four commit
+     * cycles, which is too few for a rejection <em>storm</em> to mean anything - the first measured
+     * version of this test saw one rejection.
+     */
+    private static final int FEED_BATCHES = 20;
+
+    private static final Duration FEED_INTERVAL = Duration.ofMillis(150);
+
+    /**
+     * Lower bound on rejections, from {@link #FEED_BATCHES} x {@link #FEED_INTERVAL} of feeding at a
+     * 100ms commit interval - comfortably under the count a healthy run produces. A slower machine
+     * feeds over a longer wall-clock window and rejects more, never fewer, so load cannot flake this.
+     */
+    private static final int MIN_REJECTIONS = 4;
+
+    private ParallelEoSStreamProcessor<String, String> parallelConsumer;
+
+    @AfterEach
+    void closePc() {
+        if (parallelConsumer != null && !parallelConsumer.isClosedOrFailed()) {
+            parallelConsumer.closeDontDrainFirst();
+        }
+    }
+
+    /**
+     * The reported scenario end to end. Rejections recur for the whole run, so deferral has to be
+     * genuinely re-requested each cycle rather than merely survived once.
+     * <p>
+     * Discriminating: with the {@link RebalanceInProgressException} catch removed, the poll thread dies
+     * on the first rejection and the run ends with the reported
+     * {@code Timeout waiting for commit response} - the records never finish and the failure cause is
+     * not null.
+     */
+    @Test
+    void aRebalanceStormUnderAHighFailureRateNeitherStallsNorKillsTheConsumer() {
+        final AtomicInteger commitAttempts = new AtomicInteger();
+        final AtomicInteger commitsRejected = new AtomicInteger();
+
+        var mockConsumer = new MockConsumer<String, String>(OffsetResetStrategy.EARLIEST) {
+            @Override
+            public synchronized void commitSync(Map<TopicPartition, OffsetAndMetadata> offsets) {
+                if (commitAttempts.incrementAndGet() % REJECT_EVERY_NTH_COMMIT == 0) {
+                    commitsRejected.incrementAndGet();
+                    throw new RebalanceInProgressException("Offset commit cannot be completed since the "
+                            + "consumer is undergoing a rebalance for auto partition assignment (mocking)");
+                }
+                super.commitSync(offsets);
+            }
+        };
+
+        parallelConsumer = startPc(mockConsumer, Duration.ofSeconds(10));
+        var partitions = assignPartitions(mockConsumer, parallelConsumer);
+        var recordsPerPartition = expectedRecordsPerPartition();
+
+        // every key must fail its first attempt, then succeed - the reported ~50% failure rate
+        final Map<String, AtomicInteger> attemptsPerKey = new ConcurrentHashMap<>();
+        final Set<String> succeeded = ConcurrentHashMap.newKeySet();
+
+        parallelConsumer.poll(context -> context.forEach(record -> {
+            String key = record.key();
+            int attempt = attemptsPerKey.computeIfAbsent(key, k -> new AtomicInteger()).incrementAndGet();
+            if (shouldFail(key) && attempt == 1) {
+                throw new FakeRuntimeException("Simulated user function failure for " + key);
+            }
+            succeeded.add(key);
+        }));
+
+        feedRecordsOverTime(mockConsumer);
+
+        // the whole backlog drains despite rejections continuing throughout
+        Awaitility.await().atMost(Duration.ofSeconds(120)).untilAsserted(() ->
+                assertThat(succeeded).hasSize(KEYS));
+
+        // the rejection path was exercised repeatedly, not just once at start-up - otherwise this
+        // test could pass by never reaching the behaviour it exists to pin
+        log.info("Commit attempts: {}, rejected: {}", commitAttempts.get(), commitsRejected.get());
+        assertThat(commitsRejected.get()).isAtLeast(MIN_REJECTIONS);
+
+        // and every partition really is committed to the end, so deferral postponed rather than dropped
+        Awaitility.await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
+            var committed = mockConsumer.committed(new HashSet<>(partitions));
+            for (TopicPartition tp : partitions) {
+                assertThat(committed.get(tp)).isNotNull();
+                assertThat(committed.get(tp).offset()).isEqualTo(recordsPerPartition.get(tp));
+            }
+        });
+
+        assertThat(parallelConsumer.getFailureCause()).isNull();
+        assertThat(parallelConsumer.isClosedOrFailed()).isFalse();
+    }
+
+    /**
+     * When the poll thread dies of something PC does not classify, the reported failure must name that
+     * something.
+     * <p>
+     * {@link AuthorizationException} stands in for the open-ended set of ways that thread can die
+     * (broker down, offset encoding, authorization) which no per-exception fix covers. The control
+     * thread is already blocked in {@code commitAndWait()} when it happens, so the poller's own error
+     * is otherwise never reported at all.
+     * <p>
+     * Discriminating: without the supervise-on-commit-failure path, the cause chain contains only the
+     * commit-response timeout and this exception is nowhere in it - which is exactly the position the
+     * reporter of #177 was left in.
+     */
+    @Test
+    void aDeadPollThreadReportsItsOwnCauseNotTheCommitResponseTimeout() {
+        final Duration commitTimeout = Duration.ofSeconds(1);
+        final String pollThreadFailure = "Not authorized to commit (mocking)";
+
+        var mockConsumer = new MockConsumer<String, String>(OffsetResetStrategy.EARLIEST) {
+            @Override
+            public synchronized void commitSync(Map<TopicPartition, OffsetAndMetadata> offsets) {
+                throw new AuthorizationException(pollThreadFailure);
+            }
+        };
+
+        parallelConsumer = startPc(mockConsumer, commitTimeout);
+        assignPartitions(mockConsumer, parallelConsumer);
+        addRecords(mockConsumer, 0, PARTITIONS); // enough to make PC want to commit
+
+        parallelConsumer.poll(context -> context.forEach(record -> log.trace("Processing {}", record.key())));
+
+        Awaitility.await().atMost(Duration.ofSeconds(60)).untilAsserted(() ->
+                assertThat(parallelConsumer.isClosedOrFailed()).isTrue());
+
+        Exception failureCause = parallelConsumer.getFailureCause();
+        assertThat(failureCause).isNotNull();
+
+        var chain = causeChain(failureCause);
+
+        // the real reason must be reachable, not replaced by the symptom
+        assertThat(chain.stream().anyMatch(t -> t instanceof AuthorizationException)).isTrue();
+        assertThat(chain.stream().anyMatch(t -> String.valueOf(t.getMessage()).contains(pollThreadFailure))).isTrue();
+
+        // the commit-response timeout is still recorded, and must state the timeout it actually
+        // waited. It used to interpolate an unrelated 30s constant, so this number was always wrong.
+        var commitTimeoutReport = chain.stream()
+                .flatMap(t -> java.util.Arrays.stream(t.getSuppressed()))
+                .filter(InternalRuntimeException.class::isInstance)
+                .filter(t -> String.valueOf(t.getMessage()).contains("Timeout waiting for commit response"))
+                .findFirst();
+        assertThat(commitTimeoutReport.isPresent()).isTrue();
+        assertThat(commitTimeoutReport.get().getMessage()).contains(commitTimeout.toString());
+    }
+
+    private boolean shouldFail(String key) {
+        return Integer.parseInt(key.substring("key-".length())) % FAILING_KEY_MODULO == 0;
+    }
+
+    private ParallelEoSStreamProcessor<String, String> startPc(MockConsumer<String, String> mockConsumer,
+                                                               Duration offsetCommitTimeout) {
+        var options = ParallelConsumerOptions.<String, String>builder()
+                .consumer(mockConsumer)
+                .ordering(ParallelConsumerOptions.ProcessingOrder.KEY) // as reported - keys are the unit of ordering
+                .commitMode(ParallelConsumerOptions.CommitMode.PERIODIC_CONSUMER_SYNC) // the only mode that waits on a commit response
+                .commitInterval(Duration.ofMillis(100))
+                .offsetCommitTimeout(offsetCommitTimeout)
+                .defaultMessageRetryDelay(Duration.ofMillis(50)) // keep the retry backlog moving
+                .build();
+        var pc = new ParallelEoSStreamProcessor<String, String>(options);
+        pc.subscribe(of(TOPIC));
+        return pc;
+    }
+
+    /** MockConsumer does not honour the Consumer contract for rebalances - drive it by hand. */
+    private List<TopicPartition> assignPartitions(MockConsumer<String, String> mockConsumer,
+                                                  ParallelEoSStreamProcessor<String, String> pc) {
+        List<TopicPartition> partitions = new ArrayList<>();
+        Map<TopicPartition, Long> beginningOffsets = new HashMap<>();
+        for (int p = 0; p < PARTITIONS; p++) {
+            TopicPartition tp = new TopicPartition(TOPIC, p);
+            partitions.add(tp);
+            beginningOffsets.put(tp, 0L);
+        }
+        mockConsumer.rebalance(partitions);
+        pc.onPartitionsAssigned(partitions);
+        mockConsumer.updateBeginningOffsets(beginningOffsets);
+        return partitions;
+    }
+
+    /**
+     * Feeds all {@link #KEYS} records in {@link #FEED_BATCHES} batches, so the consumer runs across
+     * many commit cycles as reported rather than draining one buffer. Synchronous: PC polls on its own
+     * threads, so the test thread is free, and there is no background feeder to outlive the test and
+     * call {@code addRecord} on a closed consumer.
+     */
+    private void feedRecordsOverTime(MockConsumer<String, String> mockConsumer) {
+        int batchSize = KEYS / FEED_BATCHES;
+        for (int batch = 0; batch < FEED_BATCHES; batch++) {
+            addRecords(mockConsumer, batch * batchSize, batchSize);
+            if (batch < FEED_BATCHES - 1) {
+                sleep(FEED_INTERVAL);
+            }
+        }
+    }
+
+    private void addRecords(MockConsumer<String, String> mockConsumer, int firstKey, int count) {
+        for (int i = firstKey; i < firstKey + count; i++) {
+            int partition = i % PARTITIONS;
+            // keys are dealt round-robin across partitions, so a key's offset is its index within its
+            // own partition's share
+            long offset = i / PARTITIONS;
+            mockConsumer.addRecord(new ConsumerRecord<>(TOPIC, partition, offset, "key-" + i, "value-" + i));
+        }
+    }
+
+    /** @return the number of records each partition receives, i.e. its expected final committed offset */
+    private Map<TopicPartition, Long> expectedRecordsPerPartition() {
+        Map<TopicPartition, Long> counts = new HashMap<>();
+        for (int i = 0; i < KEYS; i++) {
+            counts.merge(new TopicPartition(TOPIC, i % PARTITIONS), 1L, Long::sum);
+        }
+        return counts;
+    }
+
+    private static void sleep(Duration duration) {
+        try {
+            Thread.sleep(duration.toMillis());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while feeding records", e);
+        }
+    }
+
+    private static List<Throwable> causeChain(Throwable throwable) {
+        List<Throwable> chain = new ArrayList<>();
+        for (Throwable t = throwable; t != null && !chain.contains(t); t = t.getCause()) {
+            chain.add(t);
+        }
+        return chain;
+    }
+}

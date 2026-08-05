@@ -2,6 +2,7 @@ package io.confluent.parallelconsumer.internal;
 
 /*-
  * Copyright (C) 2020-2024 Confluent, Inc.
+ * Modifications Copyright (C) 2026 Antony Stubbs and contributors
  */
 
 import io.confluent.csid.utils.SupplierUtils;
@@ -886,7 +887,7 @@ public abstract class AbstractParallelEoSStreamProcessor<K, V> implements Parall
         //
         if (shouldTryCommitNow) {
             // offsets will be committed when the consumer has its partitions revoked
-            commitOffsetsThatAreReady();
+            commitOffsetsReportingPollerDeath();
         }
 
         // distribute more work
@@ -921,6 +922,41 @@ public abstract class AbstractParallelEoSStreamProcessor<K, V> implements Parall
         if (log.isTraceEnabled()) {
             log.trace("End of control loop, waiting processing {}, remaining in partition queues: {}, out for processing: {}. In state: {}",
                     wm.getNumberOfWorkQueuedInShardsAwaitingSelection(), wm.getNumberOfIncompleteOffsets(), wm.getNumberRecordsOutForProcessing(), state);
+        }
+    }
+
+    /**
+     * Commit, and when that fails, report why the <em>poller</em> died rather than the symptom the
+     * control thread happens to observe.
+     * <p>
+     * The broker-poll thread is the only producer of commit responses, so any exception that escapes
+     * its control loop turns every later sync commit into
+     * {@code "Timeout waiting for commit response"} - a message that names neither the failing
+     * subsystem nor the failure. That symptom is what users report (#177, upstream #833) and it points
+     * nowhere near the cause.
+     * <p>
+     * {@link BrokerPollSystem#supervise()} holds the real exception, but the ordinary call at the end
+     * of {@link #controlLoop} never reaches it in this scenario: the poller dies <em>while servicing
+     * the commit this thread is already blocked on</em>, so the control thread is inside
+     * {@code commitAndWait()} for the whole {@code offsetCommitTimeout} and then throws. Moving that
+     * supervise call earlier in the loop does not help for the same reason - it was tried and
+     * measured. Supervising here, on the failure path, is what actually reaches it.
+     * <p>
+     * When the poller is healthy the commit failure is the whole story and is rethrown untouched. When
+     * it is not, the poller's exception becomes the cause and the commit failure is retained as
+     * suppressed, so neither is lost.
+     */
+    private void commitOffsetsReportingPollerDeath() throws TimeoutException, InterruptedException {
+        try {
+            commitOffsetsThatAreReady();
+        } catch (InternalRuntimeException commitFailure) {
+            try {
+                brokerPollSubsystem.supervise();
+            } catch (RuntimeException pollerFailure) {
+                pollerFailure.addSuppressed(commitFailure);
+                throw pollerFailure;
+            }
+            throw commitFailure;
         }
     }
 
