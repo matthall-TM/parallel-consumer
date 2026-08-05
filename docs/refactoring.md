@@ -281,6 +281,10 @@ Do not start one casually.
   `AtomicBoolean` buys nothing and misleadingly implies lock-free access. Kept out of #159 so that PR
   stayed a pure relocation - rewriting the wait/notify state of the mock consumer every unit test
   depends on, in the same change, would make any later flake ambiguous between the two.
+- Clean up the redundant nesting in the same pass: `poll()` and `wakeup()` are both already
+  `synchronized` methods and each opens a further `synchronized (this)` block inside itself, which
+  locks the monitor it already holds. Harmless (the lock is reentrant) but it is what makes the
+  guard/notify pairing hard to read, and is probably why the `AtomicBoolean` looked necessary.
 
 ### `MockConsumer.groupMetadata()` workaround, duplicated x4
 

@@ -365,7 +365,6 @@ entries:
     adoc_anchor: part3-cat11-build
     todo:
       - "Merge fork PR #202"
-      - "Unblock fork #40 (dedupe the MockConsumer* tests) as soon as #202 merges -- it was held for the file collision"
       - "Post the upstream backlink to #526 once this is merged"
     notes: >
       Fork issue #159 mirrors upstream #526. Pure relocation:
@@ -386,6 +385,9 @@ entries:
       promote com.google.truth to compile scope -- rejected). A better package
       home is queued as a breaking change for the next major, to ride along with
       the upstream #271 package restructure rather than migrate users twice.
+      Fork #40 (dedupe the MockConsumer* tests) was originally held behind this
+      for a file collision that never materialised -- this PR edits none of those
+      four tests -- so #40 went ahead independently as PR #206.
       See docs/inflight/pr-159-longpolling-to-main.md.
 
   # ---------------------------------------------------------------------------
