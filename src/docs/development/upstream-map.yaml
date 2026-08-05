@@ -127,8 +127,8 @@ entries:
     summary: "\"Timeout waiting for commit response\" is a symptom of a dead broker-poll thread -- report the real cause"
     fork:
       branches: [test/177-commit-response-timeout]
-      prs: []
-      status: in-progress
+      prs: [204]
+      status: pr-open
     upstream:
       repo: confluentinc/parallel-consumer
       issues: [833]
