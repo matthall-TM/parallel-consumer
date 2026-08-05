@@ -345,6 +345,48 @@ entries:
       Shipping a maintained release is the concrete answer to upstream #907 ("is
       the project still maintained?") and #906 (pom version mismatch).
 
+  - id: issue-526-longpolling-to-main
+    group: build-tooling
+    summary: Move LongPollingMockConsumer out of the test-jar into the main artefact
+    fork:
+      branches: [refactor/159-longpolling-to-main]
+      prs: []
+      status: ready
+    upstream:
+      repo: confluentinc/parallel-consumer
+      issues: [526]
+      prs: []
+      related: [162, 861, 271]
+      status: open
+      last_checked: 2026-08-05
+    forwarded:
+      - url: null
+        posted: null
+    adoc_anchor: part3-cat11-build
+    todo:
+      - "Unblock fork #40 (dedupe the MockConsumer* tests) as soon as this merges -- it was held for the file collision"
+      - "Post the upstream backlink to #526 once this is merged"
+    notes: >
+      Fork issue #159 mirrors upstream #526. Pure relocation:
+      parallel-consumer-core/src/test/java -> src/main/java, package
+      io.confluent.csid.utils UNCHANGED, so downstream users migrate by deleting
+      a <classifier>tests</classifier> dependency and editing no code. That
+      package is already a main-artefact package (ten public classes ship there),
+      so nothing internal-only was promoted to public. No pom scope changes: the
+      class only needs kafka-clients (MockConsumer, SubscriptionState and
+      MockProducer are all in the MAIN kafka-clients jar), unij, lombok and
+      slf4j, every one of which is already compile scope. It dragged nothing with
+      it -- the only test-only reference was a javadoc @see on KafkaTestUtils,
+      rewritten to plain text.
+      IMPORTANT, this does NOT close #162/#861: every module consuming core's
+      tests classifier still needs it for KafkaTestUtils,
+      AbstractParallelEoSStreamProcessorTestBase and
+      LongPollingMockConsumerSubject (the last is Truth-generator glue and would
+      promote com.google.truth to compile scope -- rejected). A better package
+      home is queued as a breaking change for the next major, to ride along with
+      the upstream #271 package restructure rather than migrate users twice.
+      See docs/inflight/pr-159-longpolling-to-main.md.
+
   # ---------------------------------------------------------------------------
   # UPSTREAM BACKLOG -- OPEN PRs we may cherry-pick  (light tracked entries)
   # (893 / 905 / 909 already have full entries above)
@@ -479,6 +521,10 @@ entries:
     notes: >
       #162 mvn compile needs test-jar, #861 ManagedTruth.assertThat not found
       (PR #901), #906 pom version mismatch. Fix early to unblock contributors.
+      NOT addressed by issue-526-longpolling-to-main: that moves one class out of
+      the test-jar, but KafkaTestUtils, AbstractParallelEoSStreamProcessorTestBase
+      and LongPollingMockConsumerSubject keep the cross-module tests-classifier
+      dependency alive, so the mvn-compile note in the README still stands.
 
   - id: issue-907-maintenance-signal
     group: governance
@@ -525,7 +571,7 @@ entries:
 #   - The long tail of upstream issues from `upstream-pr-analysis.adoc` Part 3
 #     not represented above (categories 6-12 detail: e.g. #551 #560 #304 #391
 #     #192 #299 #314 #321 #322 #394 #718 #782 #622 #115 #171
-#     #178 #642 #170 #180 #480 #860 #103 #130 #259 #290 #526 #200 #233 #241
+#     #178 #642 #170 #180 #480 #860 #103 #130 #259 #290 #200 #233 #241
 #     #109 and the 8 "Not Planned" issues). These live in the .adoc with full
 #     verdicts; promote to entries here when work actually starts on them.
 #   - astubbs's 53 closed revival-candidate PRs (Part 2 of the .adoc) -- kept as
