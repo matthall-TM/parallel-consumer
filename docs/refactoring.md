@@ -68,13 +68,13 @@ so a major-release prep can action them in one pass.
   `origin/refactor/deprecate-jstream` @8a8f6508.
 - **Rename the enum to the standard pattern** (public enum rename) -
   `origin/refactor/minor-changes` @193bbf80.
-- **Rehome `LongPollingMockConsumer` out of `io.confluent.csid.utils`.** #159 / upstream #526 moved it
-  from the test-jar into the main artefact and *deliberately kept the FQN*, so downstream users
-  migrate by deleting a `<classifier>tests</classifier>` dependency and changing no code. But a
-  supported test-support class does not belong in the internal-utils grab-bag: at the restructure it
-  should go to `io.confluent.parallelconsumer.testing`, or into its own
+- **Rehome `LongPollingMockConsumer` out of `io.confluent.csid.utils`.** astubbs#159 /
+  confluentinc#526 moved it from the test-jar into the main artefact and *deliberately kept the FQN*,
+  so downstream users migrate by deleting a `<classifier>tests</classifier>` dependency and changing
+  no code. But a supported test-support class does not belong in the internal-utils grab-bag: at the
+  restructure it should go to `io.confluent.parallelconsumer.testing`, or into its own
   `parallel-consumer-test-support` module (the `kafka-streams-test-utils` shape). Do it **as part of**
-  the package restructure (design ref `upstream #271`), not separately - two package moves is two
+  the package restructure (design ref confluentinc#271), not separately - two package moves is two
   migrations for the same users.
 - **Evaluate for breakage at the bump:** adopt `@ParametersAreNonnullByDefault`
   (`origin/improvements/nonnull-default` @684c02a0) and add a JPMS `module-info`
@@ -307,12 +307,12 @@ Do not start one casually.
 
 - SpotBugs flags `wakeup()`'s `notifyAll()` as naked. It is a false positive: the loop's guard **is**
   set immediately before, but as an `AtomicBoolean`, which SpotBugs does not count as a field write.
-  The finding only appeared when #159 moved the class into `src/main` (SpotBugs analyses main sources
-  only) - the code itself is unchanged.
+  The finding only appeared when astubbs#159 moved the class into `src/main` (SpotBugs analyses main
+  sources only) - the code itself is unchanged.
 - Fix = demote `statePretendingToLongPoll` to a plain `boolean`. Every read and write of it already
   happens while holding `this` (`poll`, `wakeup` and `addRecord` are all `synchronized`), so the
-  `AtomicBoolean` buys nothing and misleadingly implies lock-free access. Kept out of #159 so that PR
-  stayed a pure relocation - rewriting the wait/notify state of the mock consumer every unit test
+  `AtomicBoolean` buys nothing and misleadingly implies lock-free access. Kept out of astubbs#159 so
+  that PR stayed a pure relocation - rewriting the wait/notify state of the mock consumer every unit test
   depends on, in the same change, would make any later flake ambiguous between the two.
 - Clean up the redundant nesting in the same pass: `poll()` and `wakeup()` are both already
   `synchronized` methods and each opens a further `synchronized (this)` block inside itself, which

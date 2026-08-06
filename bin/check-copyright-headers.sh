@@ -51,7 +51,7 @@ HEADER_WINDOW=8 # lines from the top of the file searched for copyright notices
 # MockConsumer* trio was renamed so surefire would actually collect them - their old
 # names matched none of its include patterns, so they had never run in CI;
 # LongPollingMockConsumer moved test -> main so downstream users get it without the
-# test-jar, #159 / upstream #526.)
+# test-jar, astubbs#159 / confluentinc#526.)
 RENAMED_FROM_UPSTREAM="
 parallel-consumer-examples/parallel-consumer-example-metrics/src/test/java/io/confluent/parallelconsumer/examples/metrics/integrationTests/CoreAppMetricsIntegrationTest.java|parallel-consumer-examples/parallel-consumer-example-metrics/src/test/java/io/confluent/parallelconsumer/examples/metrics/CoreAppMetricsIntegrationTest.java
 parallel-consumer-examples/parallel-consumer-example-metrics/src/test/java/io/confluent/parallelconsumer/examples/metrics/integrationTests/PrometheusContainer.java|parallel-consumer-examples/parallel-consumer-example-metrics/src/test/java/io/confluent/parallelconsumer/examples/metrics/PrometheusContainer.java
