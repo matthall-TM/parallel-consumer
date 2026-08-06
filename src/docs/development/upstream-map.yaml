@@ -107,6 +107,7 @@ entries:
     fork:
       branches: [test/177-commit-response-timeout]
       prs: [204]
+      fork_issue: 177
       status: pr-open
     upstream:
       repo: confluentinc/parallel-consumer
@@ -115,14 +116,12 @@ entries:
       related: [857, 803, 809]
       status: open
       last_checked: 2026-08-05
-    forwarded:
-      - url: null
-        posted: null
     adoc_anchor: part3-cat1-stability
-    todo:
-      - "Post the upstream backlink to #833 once released -- the reporter's exact message changes, so it is worth saying so"
     notes: >
-      Fork mirror is #177. Verified 2026-08-05 that #100/#108 do fix the reported
+      ON RELEASE, say on the mirror that the reported message itself CHANGES: anyone
+      searching for the old "Timeout waiting for commit response PT30S" string will not
+      match what the fixed version emits, and PT30S was never real anyway (see below).
+      Verified 2026-08-05 that #100/#108 do fix the reported
       TRIGGER (a rebalance-time commit rejection killing the poll thread), and that
       the fix is unreleased. But the misleading SYMPTOM was never addressed: every
       other way of killing that thread still produced the same message, which names

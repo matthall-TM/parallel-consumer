@@ -24,8 +24,8 @@ import static pl.tlinkowski.unij.api.UniMaps.of;
 /**
  * {@code offsetCommitTimeout} must bound the <b>whole</b> commit, not each individual attempt.
  * <p>
- * This is the "the broker is actually down" case behind the commit-response timeout reports (#177,
- * upstream #833). {@link ConsumerManager#commitSync(Map)} retries Kafka's
+ * This is the "the broker is actually down" case behind the commit-response timeout reports (astubbs#177,
+ * confluentinc#833). {@link ConsumerManager#commitSync(Map)} retries Kafka's
  * {@link TimeoutException} and is documented as honouring the user's {@code offsetCommitTimeout}
  * before giving up. It measured that budget from a start instant captured <em>inside</em> the retry
  * loop, so every attempt reset it: whenever a single {@code commitSync} attempt failed faster than the

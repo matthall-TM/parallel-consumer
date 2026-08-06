@@ -1,7 +1,7 @@
-# #177 (upstream #833) - "Timeout waiting for commit response"
+# astubbs#177 (confluentinc#833) - "Timeout waiting for commit response"
 
-Branch `test/177-commit-response-timeout`. Verification pass on the triage that called #177 already
-fixed by #100/#108 but unreleased.
+Branch `test/177-commit-response-timeout`. Verification pass on the triage that called astubbs#177 already
+fixed by astubbs#100/astubbs#108 but unreleased.
 
 ## Verdict: the triage was right about the trigger, wrong about the class
 
@@ -9,7 +9,7 @@ fixed by #100/#108 but unreleased.
 removed from `ConsumerOffsetCommitter.commitDeferringOnRebalance()`, a rejected commit kills the
 broker-poll thread; it is the only producer of commit responses, so the control thread - already
 blocked in `commitAndWait()` - waits out `offsetCommitTimeout` and dies with the reported message.
-So #100/#108 do fix the reported trigger, and 0.6.0.0 is still unreleased (#186).
+So astubbs#100/astubbs#108 do fix the reported trigger, and 0.6.0.0 is still unreleased (astubbs#186).
 
 **But the misleading symptom was never fixed, only two of its causes were.** Any *other* exception on
 the poll thread still produced the same uninformative message: broker down, offset encoding,

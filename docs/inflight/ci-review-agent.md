@@ -5,33 +5,21 @@
   PR editing `claude-code-review.yml` - or a workflow it validates - gets a green review check that
   verified nothing. Correct behaviour on the action's part, invisible unless you read the job log.
   **Do not read a green `review` check as "reviewed" on a workflow-touching PR.**
-- **And a red `claude-review` check can mean the reviewer ran fine.** `bin/check-review-posted.sh:94`
-  pipes the comment bodies into `grep -q` under `set -o pipefail`. `grep -q` exits on the first match,
-  `printf` takes `EPIPE` on its unwritten remainder, and `pipefail` propagates that as the pipeline's
-  status - so **finding the review early is what makes the check fail**. The trigger is not the size
-  of the payload but **how much of it follows the match**: `grep` stops there, and whatever `printf`
-  still has to write must fit the 64 KiB pipe buffer or it blocks and then takes `EPIPE`. Measured
-  against the gate directly:
-
-  | bytes after the match | result |
-  |---|---|
-  | 65000 | PASS |
-  | 66000 | **FAIL** |
-  | 200000 | **FAIL** |
-  | 500 KB payload, match at the end | PASS |
-
-  Both observed on #204 with the review present and correctly cited throughout: it failed when the
-  reviewer's comment sat 2nd of 5 with the ~130 KB file-similarity report behind it, and passed on the
-  next run once the newest review comment landed at the end (149 KB total, only 4 KB after the match).
-  The tell in the job log is `printf: write error: Broken pipe` immediately above the error.
-
-  So the failure is **positional and intermittent, not size-monotonic** - it fires when a review lands
-  early in a comment list that has bulky bot reports after it, which is the normal shape whenever the
-  reviewer's own comment is *edited in place* rather than appended. Do not read a single green run as
-  the gate being sound. The error text also misattributes it to the workflow-validation guard above,
-  which sends you looking at a `.github/` diff that does not exist. Fix is to drop the pipe
-  (`grep -qE … <<<"$comment_bodies"`); it needs its own PR, since a gate patched by the PR it is
-  blocking certifies nothing.
+- **A red `claude-review` used to mean the reviewer ran fine - FIXED in cb8b1182, guarded by
+  `bin/check-shell-sigpipe.sh`.** Kept here because the shape recurs and the symptom points away from
+  the cause. `check-review-posted.sh` piped comment bodies into `grep -q` under `set -o pipefail`:
+  `grep` exits at the match, the writer takes `EPIPE` on its unwritten remainder, and `pipefail`
+  promotes that to the pipeline's status - so **finding the review is what failed the check**. The
+  trigger is not payload size but **how much follows the match**, since only that has to fit the
+  64 KiB pipe buffer. Measured against the gate before the fix: `65000 bytes after -> PASS`,
+  `66000 -> FAIL`, `500 KB with the match at the end -> PASS`. astubbs#204 showed both ends - red at
+  137 KB with the review 2nd of 5 behind the file-similarity report, then green at a *larger* 149 KB
+  once the newest review landed at the end with 4 KB behind it. So it was **positional and
+  intermittent, not size-monotonic**, which is why a single green run never proved the gate sound.
+  The tell was `printf: write error: Broken pipe` above the error, and the error text misattributed
+  it to the workflow-validation guard above. Lesson that outlives the fix: `writer | grep -q` under
+  `pipefail` inverts its own answer, `shellcheck` does not catch it, and small fixtures never
+  reproduce it - which is what the CI guard now exists to prevent.
 - **Credential exposure is unresolved, not cleared.** The review job runs PR-authored Maven/test code
   in the same job that holds `secrets.CLAUDE_CODE_OAUTH_TOKEN`, with `pull-requests: write`. Bounded by
   fork PRs not receiving secrets (same-repo, push-access only), which is not an answer to the actual

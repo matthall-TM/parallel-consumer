@@ -166,7 +166,7 @@ public class ConsumerManager<K, V> {
      * {@code ConsumerManagerCommitRetryBudgetTest}. That is reachable with ordinary settings: it needs
      * only {@code default.api.timeout.ms} below {@code offsetCommitTimeout}, and it strands the
      * broker-poll thread inside this method, which surfaces to the user as the unrelated-looking
-     * "Timeout waiting for commit response" (#177, upstream #833).
+     * "Timeout waiting for commit response" (astubbs#177, confluentinc#833).
      */
     public void commitSync(final Map<TopicPartition, OffsetAndMetadata> offsetsToSend) {
         // we don't want to be woken up during a commit, only polls

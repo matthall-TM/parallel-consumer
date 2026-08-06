@@ -33,7 +33,7 @@ import static pl.tlinkowski.unij.api.UniLists.of;
 
 /**
  * "{@code InternalRuntimeException: Timeout waiting for commit response}" as users actually meet it -
- * #177, upstream #833: a consumer that runs for a while under a high failure rate across many keys and
+ * astubbs#177, confluentinc#833: a consumer that runs for a while under a high failure rate across many keys and
  * then exits with that message.
  * <p>
  * The message is a <b>symptom</b>, and this class pins both halves of that:
@@ -176,7 +176,7 @@ class CommitResponseTimeoutSymptomTest {
      * <p>
      * Discriminating: without the supervise-on-commit-failure path, the cause chain contains only the
      * commit-response timeout and this exception is nowhere in it - which is exactly the position the
-     * reporter of #177 was left in.
+     * reporter of astubbs#177 was left in.
      */
     @Test
     void aDeadPollThreadReportsItsOwnCauseNotTheCommitResponseTimeout() {

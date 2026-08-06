@@ -932,7 +932,7 @@ public abstract class AbstractParallelEoSStreamProcessor<K, V> implements Parall
      * The broker-poll thread is the only producer of commit responses, so any exception that escapes
      * its control loop turns every later sync commit into
      * {@code "Timeout waiting for commit response"} - a message that names neither the failing
-     * subsystem nor the failure. That symptom is what users report (#177, upstream #833) and it points
+     * subsystem nor the failure. That symptom is what users report (astubbs#177, confluentinc#833) and it points
      * nowhere near the cause.
      * <p>
      * {@link BrokerPollSystem#supervise()} holds the real exception, but the ordinary call at the end

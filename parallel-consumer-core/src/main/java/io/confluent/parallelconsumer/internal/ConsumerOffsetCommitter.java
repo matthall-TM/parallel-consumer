@@ -144,7 +144,7 @@ public class ConsumerOffsetCommitter<K, V> extends AbstractOffsetCommitter<K, V>
      * A timeout here is almost never about the commit being slow: the broker-poll thread is the
      * <em>only</em> producer of commit responses, so if it has died, every call lands here and waits
      * out the full timeout. The message says so, because on its own it sent users looking in the wrong
-     * place for years (#177, upstream #833). {@link AbstractParallelEoSStreamProcessor} additionally
+     * place for years (astubbs#177, confluentinc#833). {@link AbstractParallelEoSStreamProcessor} additionally
      * supervises the poller on this failure path so the poller's actual exception, when there is one,
      * is what gets reported.
      */
