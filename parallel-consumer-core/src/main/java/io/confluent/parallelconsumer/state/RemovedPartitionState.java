@@ -67,8 +67,8 @@ public class RemovedPartitionState<K, V> extends PartitionState<K, V> {
     /**
      * Logs a <em>bounded</em> summary of what was dropped - the topic-partition, the record count and the offset
      * range, which is what an operator needs to correlate the drop with a rebalance. The batch itself scales with
-     * {@code max.poll.records}, so interpolating it here produced a line that log tooling truncated (#169 / upstream
-     * #631); it is still available in full at {@code DEBUG}.
+     * {@code max.poll.records}, so interpolating it here produced a line that log tooling truncated
+     * (astubbs#169 / confluentinc#631); it is still available in full at {@code DEBUG}.
      */
     @Override
     public void maybeRegisterNewPollBatchAsWork(@NonNull EpochAndRecordsMap<K, V>.RecordsAndEpoch recordsAndEpoch) {

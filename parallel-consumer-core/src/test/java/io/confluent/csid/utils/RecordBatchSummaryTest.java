@@ -21,7 +21,7 @@ import static java.util.Collections.singletonList;
 
 /**
  * The point of {@link RecordBatchSummary} is that its output stays SHORT as the batch grows, so these tests assert the
- * exact rendering <em>and</em> that the length stops growing - see #169 / #170.
+ * exact rendering <em>and</em> that the length stops growing - see astubbs#169 / astubbs#170.
  *
  * @author Antony Stubbs
  */

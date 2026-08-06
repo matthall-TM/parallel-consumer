@@ -1352,7 +1352,7 @@ public abstract class AbstractParallelEoSStreamProcessor<K, V> implements Parall
         } catch (Exception e) {
             // handle fail
             var cause = e.getCause();
-            // summary not the whole context: the full render grows with the batch and gets truncated (#170)
+            // summary, not the whole context: the full render grows with the batch (astubbs#170)
             String msg = msg("Exception caught in user function running stage, registering WC as failed, returning to" +
                     " mailbox. Context: {}", context.summariseForLog(), e);
             if (cause instanceof PCRetriableException) {

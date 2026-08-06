@@ -17,7 +17,7 @@ import static com.google.common.truth.Truth.assertThat;
 
 /**
  * {@link PollContextInternal#summariseForLog()} exists so that a log line about a batch cannot grow with the batch -
- * see #170 / upstream #640.
+ * see astubbs#170 / confluentinc#640.
  *
  * @author Antony Stubbs
  */

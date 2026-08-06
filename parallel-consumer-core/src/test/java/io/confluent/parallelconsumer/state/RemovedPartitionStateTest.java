@@ -17,7 +17,8 @@ import static com.google.common.truth.Truth.assertThat;
 /**
  * The dropped-batch warning is a contract with the operator: it has to identify <em>which</em> records were dropped
  * without growing with {@code max.poll.records}. Interpolating the batch itself produced a line log tooling truncated
- * (#169 / upstream #631), so the shape of the line is asserted here, not just the fact that something was logged.
+ * (astubbs#169 / confluentinc#631), so the shape of the line is asserted here, not just the fact that something was
+ * logged.
  * <p>
  * {@link RemovedPartitionState}'s logger is shared by every instance in the JVM, and the suite runs concurrently
  * ({@code junit-platform.properties} sets {@code parallel.mode.default=concurrent}), so any other test that revokes a

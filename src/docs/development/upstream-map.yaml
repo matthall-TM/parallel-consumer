@@ -309,10 +309,9 @@ entries:
       full PollContext to DEBUG (fixes #640); #918 trims noisy WARN in
       RemovedPartitionState to topic-partition + size + epoch. Low-effort log
       cleanup; pairs with upstream issues #629/#631 (adoc Part 3 category 8).
-      2026-08-05: fixed on the fork (mirrors #169/#170) by branch
+      2026-08-05: fixed on the fork (mirrors astubbs#169/astubbs#170) by branch
       fix/log-verbosity-batch - written independently of #918/#919, which are
       unmerged upstream and predate this fork's internals. Both lines now carry a
       bounded summary (io.confluent.csid.utils.RecordBatchSummary) with the full
       object left at DEBUG.
-    todo: backlink upstream #631/#640 once the fork PR merges.
 

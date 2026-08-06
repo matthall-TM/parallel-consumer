@@ -60,8 +60,8 @@ public class PollContextInternal<K, V> {
      * ranges - for log lines that must not grow with the batch size.
      * <p>
      * {@link #toString()} renders every record (keys and values included), which made the user-function failure log
-     * long enough for log tooling to truncate it (#170 / upstream #640). Use this in the message, and leave the full
-     * object for {@code DEBUG}.
+     * long enough for log tooling to truncate it (astubbs#170 / confluentinc#640). Use this in the message, and leave
+     * the full object for {@code DEBUG}.
      *
      * @return e.g. {@code 3 records across 2 partitions: my-topic-0: 2 records, offsets 5-6; my-topic-1: 1 record,
      * offset 9}

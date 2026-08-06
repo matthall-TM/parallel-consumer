@@ -25,8 +25,8 @@ import static org.awaitility.Awaitility.await;
  * <p>
  * The line used to interpolate the whole {@code PollContextInternal}, which renders every record in the batch - so it
  * grew with {@code batchSize} / {@code max.poll.records} and log tooling truncated away the exception that the line
- * existed to report (#170 / upstream #640). A test on the message string alone would not catch a regression here;
- * capturing what is actually emitted does.
+ * existed to report (astubbs#170 / confluentinc#640). A test on the message string alone would not catch a regression
+ * here; capturing what is actually emitted does.
  * <p>
  * {@link Isolated} because the capture raises the level of a logger shared by every {@link
  * AbstractParallelEoSStreamProcessor} in the JVM: run concurrently, this test would both read other tests' lines and
