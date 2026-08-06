@@ -60,7 +60,12 @@ class UserFunctionFailureLoggingTest extends ParallelEoSStreamProcessorTestBase 
             assertThat(errorLine).doesNotContain(firstRecord.value());
             assertThat(errorLine.length()).isLessThan(300);
 
-            // the whole context is still logged - one level down, where it can be turned on deliberately
+            // The whole context is still logged - one level down, where it can be turned on deliberately.
+            // This await is load-bearing: the DEBUG line is emitted AFTER the ERROR one, so the await above is a
+            // signal that fires strictly before this line exists. Reusing it here would be awaiting a proxy that
+            // leads the value under assertion - the race fixed in MultiInstanceMetricsTest (see docs/solutions/
+            // test-flakiness/vacuous-await-condition-brokerpoller-backpressure-2026-07-31.md, second instance).
+            // Await the thing you are about to assert, not something that precedes it.
             await().atMost(defaultTimeout).untilAsserted(() ->
                     assertThat(fullContextLine(logs.messagesAt(Level.DEBUG)).isPresent()).isTrue());
             assertThat(fullContextLine(logs.messagesAt(Level.DEBUG)).get()).contains(firstRecord.value());
