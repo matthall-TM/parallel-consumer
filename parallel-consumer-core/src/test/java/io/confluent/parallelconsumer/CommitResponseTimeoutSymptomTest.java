@@ -148,9 +148,19 @@ class CommitResponseTimeoutSymptomTest {
                 assertThat(succeeded).hasSize(KEYS));
 
         // the rejection path was exercised repeatedly, not just once at start-up - otherwise this
-        // test could pass by never reaching the behaviour it exists to pin
+        // test could pass by never reaching the behaviour it exists to pin.
+        //
+        // Awaited rather than read once: the await above is satisfied by the USER FUNCTION's set,
+        // while this counter is incremented on the broker-poll thread inside commitSync. Those are
+        // different threads and neither orders the other, so reading this one at the instant the
+        // other finishes assumes an ordering nothing provides. The margin is large (feeding alone
+        // spans ~19x FEED_INTERVAL at a 100ms commit interval, so tens of commits precede the last
+        // batch) - but "large margin" is what every latent race says before it loses. Awaiting the
+        // value actually asserted is strictly stronger and cannot mask anything: if the rejections
+        // never arrive, this still fails.
+        Awaitility.await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                assertThat(commitsRejected.get()).isAtLeast(MIN_REJECTIONS));
         log.info("Commit attempts: {}, rejected: {}", commitAttempts.get(), commitsRejected.get());
-        assertThat(commitsRejected.get()).isAtLeast(MIN_REJECTIONS);
 
         // and every partition really is committed to the end, so deferral postponed rather than dropped
         Awaitility.await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
@@ -196,6 +206,16 @@ class CommitResponseTimeoutSymptomTest {
 
         parallelConsumer.poll(context -> context.forEach(record -> log.trace("Processing {}", record.key())));
 
+        // Awaiting isClosedOrFailed() and then asserting getFailureCause() is the safe direction, and
+        // deliberately so: supervisorLoop() assigns failureReason BEFORE doClose() (which sets
+        // state=CLOSED) and before the throw that completes controlThreadFuture, and
+        // isClosedOrFailed() reads only those two later signals. So the awaited signal LAGS the
+        // asserted value rather than leading it - the inverse of the trap in
+        // docs/solutions/test-flakiness/vacuous-await-condition-brokerpoller-backpressure-2026-07-31.md
+        // ("await the value you assert, never a proxy that leads it"). The FutureTask state read in
+        // isDone() also gives the happens-before edge that publishes failureReason to this thread.
+        // Do not "fix" this into awaiting getFailureCause(): a null cause is exactly what a
+        // regression here would produce, and awaiting it would hide that.
         Awaitility.await().atMost(Duration.ofSeconds(60)).untilAsserted(() ->
                 assertThat(parallelConsumer.isClosedOrFailed()).isTrue());
 
