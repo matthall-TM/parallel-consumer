@@ -1,6 +1,8 @@
-# Generated Truth assertions: what documenting #180 did NOT fix
+# Generated Truth assertions: what documenting astubbs#180 did NOT fix
 
-#180 (upstream #861) - *"io.confluent.parallelconsumer.ManagedTruth.assertThat cannot be found"* - is
+[astubbs#180](https://github.com/astubbs/parallel-consumer/issues/180) /
+[confluentinc#861](https://github.com/confluentinc/parallel-consumer/issues/861) -
+*"io.confluent.parallelconsumer.ManagedTruth.assertThat cannot be found"* - is
 answered by documentation plus two small guard-rail changes. The **underlying build shape is
 unchanged**, so the trap can still be sprung; it is now just signposted. Recorded here so a future
 session does not re-triage it from scratch, and knows which fixes were considered and why they were
@@ -62,7 +64,11 @@ run can mask the IDE-shaped failure entirely.
   to be able to extend. Wants a check of whether `truth-generator-maven-plugin` can clean only the
   `managed` tree before anyone flips the flag.
 
-- **The test-jar coupling itself** (#132, upstream #162) is untouched. The vertx/reactor/mutiny/example
+- **The test-jar coupling itself** ([astubbs#132](https://github.com/astubbs/parallel-consumer/issues/132),
+  [confluentinc#162](https://github.com/confluentinc/parallel-consumer/issues/162)) is untouched. That
+  mirror's title - *"mvn compile fails if test-jar of parallel-consumer-core was not previously
+  installed"* - is the fresh-clone `compile` failure in the table above, filed from the other end.
+  The vertx/reactor/mutiny/example
   modules depend on `bz.stub.parallelconsumer:parallel-consumer-core:jar:tests`, which exists only
   after core is packaged and installed. The *release* pipeline's instance is handled
   (`preparationGoals: clean install`); the contributor path is handled only by "run install first".

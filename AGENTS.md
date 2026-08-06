@@ -100,7 +100,7 @@ The same phase also runs `build-helper`'s `add-test-source`, which is what puts
 
 ### The error, and what actually causes it
 
-If you are here because you searched for this (issue #180, upstream #861):
+If you are here because you searched for this ([astubbs#180](https://github.com/astubbs/parallel-consumer/issues/180), [confluentinc#861](https://github.com/confluentinc/parallel-consumer/issues/861)):
 
 ```
 [ERROR] .../ProducerManagerTest.java:[42,44] cannot find symbol
@@ -172,7 +172,11 @@ run `./mvnw clean ...` and let it regenerate the whole set.
 
 ### Related
 
-The cross-module coupling behind this is the same one as #132 (upstream #162): the vertx, reactor,
+The cross-module coupling behind this is the same one as
+[astubbs#132](https://github.com/astubbs/parallel-consumer/issues/132) /
+[confluentinc#162](https://github.com/confluentinc/parallel-consumer/issues/162) - whose title,
+*"mvn compile fails if test-jar of parallel-consumer-core was not previously installed"*, is the
+fresh-clone failure above, reported from the other end: the vertx, reactor,
 mutiny and example modules depend on `bz.stub.parallelconsumer:parallel-consumer-core:jar:tests`,
 which does not exist until core is packaged and installed. The release pipeline's instance of this is
 already handled (`preparationGoals: clean install`, see the `maven-release-plugin` comment in
@@ -316,7 +320,6 @@ stack traces (see Testing).
 - **`.github/workflows/maven.yml`** — Build and test on every push/PR. PRs run two tiers in parallel: (1) split suites on default Kafka 3.9.1 for fast feedback (`bin/ci-unit-test.sh`, `bin/ci-integration-test.sh`, `bin/performance-test.sh`), and (2) an experimental Kafka 4.x compatibility check (`bin/ci-build.sh`). A seconds-fast "Quarantine Audit" job enforces the quarantine registry on every PR; the `@Quarantined` lane itself runs non-gating on every PR push and every push to master (+ dispatch) in its own workflow (`quarantine-lane.yml`) — see Testing. Push to master runs a single full build on default Kafka version via `bin/ci-build.sh` to gate SNAPSHOT publishing. All jobs use explicit `cache/restore` with rotating keys from the `prepare-deps` job - never `setup-java cache: 'maven'`. Includes SpotBugs, duplicate detection, mutation testing (PIT), and dependency vulnerability scanning on PRs.
 - **`.github/workflows/publish.yml`** — Publishes to Maven Central on every push to `master`. The pom.xml version is the source of truth: `-SNAPSHOT` versions deploy as snapshots, non-snapshot versions deploy as full releases (and create a git tag + GitHub release).
 - **`.github/workflows/copyright.yml`** — Copyright-header conformance via `bin/check-copyright-headers.sh` (runs its self-test `bin/test-check-copyright-headers.sh` first, then the real scan) on every push/PR. GitHub-hosted; needs `fetch-depth: 0` so the fork-point commit is in history.
-- **`.github/workflows/shell-hygiene.yml`** — static checks on the repo's own shell scripts, one job per concern (`shell: sigpipe` today). `bin/check-shell-sigpipe.sh` fails any `bin/*.sh` that pipes into `grep -q` under `pipefail`, which reports failure exactly when it *matches* once >64 KiB follows; `shellcheck` does not detect this. Its self-test runs first. Kept out of `copyright.yml` so neither workflow's name outlives its contents.
 - **`.github/workflows/claude-code-review.yml`** — Automated PR review. The job ends with a gate,
   `bin/check-review-posted.sh` (self-tested by `bin/test-check-review-posted.sh`, which runs first),
   asserting that a review from *this* run actually landed on the PR. Without it the check reports
@@ -326,7 +329,7 @@ stack traces (see Testing).
   own reviewer. That is the guard working. Get a real review with a `@claude review this` PR comment
   (which runs from `claude.yml`, unmodified, so it validates), or split the workflow edit into its
   own PR. Do not disable the gate to get a green check.
-- **`.github/workflows/repo-hygiene.yml`** — "Repo Hygiene", on every push/PR plus dispatch. Two independent jobs. `sigpipe` runs `bin/check-shell-sigpipe.sh` (its own self-test first) to catch a `bin/*.sh` piping into `grep -q` under `pipefail`, which silently inverts the script's answer. `actions` runs `bin/check-action-versions.sh`, keeping every GitHub Action pinned to a single version across all workflows. Neither gates the build - they exist because the failures they catch are invisible rather than loud.
+- **`.github/workflows/repo-hygiene.yml`** — "Repo Hygiene", on every push/PR plus dispatch. Two independent jobs. `sigpipe` runs `bin/check-shell-sigpipe.sh` (its own self-test first) to catch a `bin/*.sh` piping into `grep -q` under `pipefail`, which silently inverts the script's answer - it reports failure exactly when it *matches*, once more than a pipe buffer (64 KiB) follows the match, and `shellcheck` does not detect it. `actions` runs `bin/check-action-versions.sh`, keeping every GitHub Action pinned to a single version across all workflows. Neither gates the build - they exist because the failures they catch are invisible rather than loud.
 - **`.github/workflows/check-dependencies.yml`** — "PR Dependency Check". Reads `depends on #N` lines from the PR body and blocks the child until every parent has merged. Produces the **required** check `Check PR Dependencies`, so a stacked PR cannot merge out of order. See [PR Discipline](#pr-discipline) for the syntax.
 - **`.github/workflows/cancel-closed-pr-runs.yml`** — Cancels a PR's in-flight runs when it closes, so a withdrawn PR stops occupying runners. Housekeeping only; gates nothing.
 - **Self-hosted lanes** (see [`docs/SELF_HOSTED_RUNNER.md`](docs/SELF_HOSTED_RUNNER.md)). None of these gate merging - they are for speed and for work too heavy for a 2-core hosted runner. All are **skipped for PRs from forks** (`head.repo.full_name == github.repository`), because a fork PR must never run on our own hardware.
