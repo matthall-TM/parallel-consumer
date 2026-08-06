@@ -160,7 +160,7 @@ jobs:
           # The body is our curated CHANGELOG.adoc section, rendered to Markdown and already
           # validated by the step above. Deliberately NOT --generate-notes: a commit-list body is
           # what a reader gets when the curated notes silently go missing, which is the failure
-          # this pipeline had (#197). If there are no notes we do not reach this step at all.
+          # this pipeline had (astubbs#197). If there are no notes we do not reach this step at all.
           gh release create "v$RELEASE_VERSION" \
             --title "v$RELEASE_VERSION" \
             --notes-file "$RUNNER_TEMP/release-notes.md"

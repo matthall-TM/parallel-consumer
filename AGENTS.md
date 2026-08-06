@@ -433,7 +433,7 @@ published). `release.yml` renders it **before** it commits, tags, deploys or pub
 **fails the release** if the section is missing, empty, or written in AsciiDoc the renderer will not
 convert — it never substitutes `--generate-notes`, because an auto-generated commit list is
 indistinguishable from the curated notes having silently vanished, which is how releases ended up with
-no readable body (#197). A dry run rehearses the render and prints the result to the job summary. See
+no readable body (astubbs#197). A dry run rehearses the render and prints the result to the job summary. See
 *Changelog* above for the AsciiDoc subset a section may use.
 
 **Dispatch inputs are env-bound, never interpolated into a `run:` block.** `release.yml` binds

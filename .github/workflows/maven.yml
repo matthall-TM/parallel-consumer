@@ -165,7 +165,7 @@ jobs:
   # Release-notes renderer: seconds-fast, and the only place the CHANGELOG.adoc -> Markdown
   # conversion is exercised before a release uses it. The self-test also renders every version
   # section of the real CHANGELOG.adoc, so a section written with AsciiDoc the renderer will not
-  # convert fails here, on the PR that wrote it - not on the release page (#197).
+  # convert fails here, on the PR that wrote it - not on the release page (astubbs#197).
   release-notes:
     if: github.event_name == 'pull_request'
     name: "release: notes renderer"

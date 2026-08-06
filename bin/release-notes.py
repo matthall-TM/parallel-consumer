@@ -8,7 +8,7 @@ Why this exists: GitHub Release bodies are Markdown, our changelog is AsciiDoc, 
 release.yml used to do the conversion with an inline awk+sed one-liner that silently fell
 back to auto-generated notes when it matched nothing. It matched nothing (the heading is
 `== 0.6.0.0 (unreleased)`, the awk compared against the exact string `== 0.6.0.0`), so the
-curated notes never reached the release page and no error was raised. See #197.
+curated notes never reached the release page and no error was raised. See astubbs#197.
 
 Conversion policy - a bounded, checked subset, NOT a general AsciiDoc engine:
   - We convert only the constructs the changelog actually uses (headings, bullets, ordered

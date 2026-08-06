@@ -11,7 +11,7 @@
 #        1.  the right section is picked, and neighbouring sections are not bled in
 #        2.  `v0.5.2.2`-style headings and `0.5.2.2` arguments name the same release
 #        3.  a heading suffix such as `(unreleased)` still matches (and warns) - this is
-#            the exact bug from #197: release.yml compared the heading to the literal
+#            the exact bug from astubbs#197: release.yml compared the heading to the literal
 #            string `== 0.6.0.0` and matched nothing
 #        4.  a version prefix does NOT match a longer version (0.6.0.1 vs 0.6.0.10)
 #        5.  a missing section is exit 2, not empty output
@@ -97,7 +97,7 @@ assert "a v-prefixed argument finds the same section" \
 SUFFIXED=$(changelog '== 0.6.0.0 (unreleased)
 
 Body.')
-assert "a heading suffix still matches (#197 regression)" \
+assert "a heading suffix still matches (astubbs#197 regression)" \
     "Body." "$(render "$SUFFIXED" 0.6.0.0)"
 assert "...and warns about the suffix" \
     "1" "$(python3 "$RENDERER" 0.6.0.0 --changelog "$SUFFIXED" 2>&1 >/dev/null | grep -c "unreleased")"
