@@ -22,7 +22,7 @@ owned that content all along.)
 | **`docs/SELF_HOSTED_RUNNER.md`** | Setup and operation of the self-hosted highcpu runner | CI policy, which lives in the workflows |
 | **`src/docs/development/upstream-map.yaml`** | **Source of truth** for fork↔upstream mapping: fork branch/PR → upstream **PR**, with status | Editorial opinion (that is the `.adoc` beside it), and **upstream issues** - those live in the fork mirrors, `upstream-mirror` label |
 | **`src/docs/development/upstream-pr-analysis.adoc`** | Editorial analysis of upstream PRs: rankings, verdicts, merge order | Facts - when they disagree, the manifest wins |
-| **`CHANGELOG.adoc`** | Release notes. Frozen up to `== 0.6.0.0`; later sections are generated at release time from the commit log. `README.adoc` links to it and no longer embeds it | Anything invisible to users or operators - and **not** a per-PR chore: do not add entries in a feature PR |
+| **`CHANGELOG.adoc`** | Release notes. Sections for **shipped** releases are frozen; the section for the release being cut - **`== 0.6.0.0` included** - is regenerated at release time from the commit log, so what is under it today is working text, not the notes v6 will publish. `README.adoc` links to it and no longer embeds it | Anything invisible to users or operators - and **not** a per-PR chore: a PR never *adds* an entry. Correcting a factual error in an existing one is the only edit it may make |
 
 Rule of thumb: **is it happening now** → `docs/inflight/`; **should happen later** → `refactoring.md`;
 **already happened** → `CHANGELOG.adoc` or `docs/solutions/`.
@@ -73,7 +73,7 @@ bin/performance-test.sh
 
 ## Key Architecture Decisions
 
-- **Jabel cross-compilation**: Source is Java 17, bytecode targets Java 8 via Jabel annotation processor. This means `--release 8` is set in the compiler plugin, which restricts available APIs to Java 8 surface. The Mutiny module overrides this to `--release 9` because Mutiny uses `java.util.concurrent.Flow` (Java 9+).
+- **Jabel cross-compilation**: Source is Java 17, bytecode targets Java 8 via Jabel annotation processor. This means `--release 8` is set in the compiler plugin, which restricts available APIs to Java 8 surface. The Mutiny module overrides this to 17, which is that module's real runtime floor: `Multi` needs `java.util.concurrent.Flow` (9+), and SmallRye Mutiny 2.8+ is itself compiled for Java 17. Its pom carries the full reasoning, including why the build cannot detect the second constraint.
 - **Offset encoding**: Custom offset map encoding (run-length, bitset) stored in Kafka commit metadata for tracking in-flight messages.
 - **Sharding**: Messages are distributed to processing shards by key or partition for ordering guarantees.
 
@@ -143,10 +143,6 @@ stagnation (Class 2, W4's prey), drain overruns, and record loss/duplication. Ta
   `@Quarantined` scenarios (`-Dexcluded.groups=` is empty), so known-RED detectors still fire locally.
   See `ChaosChurnStormIT`'s class javadoc for the full recipe.
 - A RED run is investigation food, not flake noise — the probes are calibrated against the real historical drain-zombie defect (RED on pre-fix compositions, GREEN on fixed; thresholds sit in measured gaps). Never loosen a probe to go green; tune the workload/conductor instead.
-
-## Known Issues
-
-- **Mutiny module**: Has a `release.target=9` override in its pom.xml because Mutiny's `Multi` implements `java.util.concurrent.Flow.Publisher` which is not available with `--release 8`.
 
 ## Code Style
 
@@ -227,12 +223,35 @@ stack traces (see Testing).
 
 ## Changelog
 
-`CHANGELOG.adoc` holds the release notes. **Nothing about it is a per-PR chore.** Do not add entries
-in a feature PR, and do not maintain an `== Unreleased` section. Everything up to and including
-`== 0.6.0.0` is hand-written and now frozen; from the next release on, each section is **generated at
-release time from the commit log** and then frozen in turn.
+`CHANGELOG.adoc` holds the release notes. **Nothing about it is a per-PR chore.**
 
-This removes the file that every PR used to touch - it appeared in 30 of the last 30 master commits,
+**Release-time generation is in effect now, and it covers `0.6.0.0` itself.** "Frozen" below is a
+statement about *text already written in the file* - leave it alone - and never a claim that some
+release's published notes are settled. What state a section is in follows from whether its release
+has **shipped**:
+
+| Section | State |
+|---|---|
+| `== 0.5.x` and below | Hand-written legacy from before the fork, and shipped. **Frozen.** |
+| `== 0.6.0.0` - the release being cut | **Not shipped, so not settled.** Whatever sits under this heading now is working text. It will be **regenerated at release time from `git log <last-tag>..HEAD`**, replacing what is there, and frozen only once 0.6.0.0 ships. |
+| Every release after it | Same treatment: generated when that release is cut, frozen once it ships. |
+
+Two readings this is written to rule out. **`0.6.0.0` is not on the hand-written side of the line** -
+generation does not start at some later release. And **the current contents of `== 0.6.0.0` are not
+what v6 will publish** - do not cite them as the release notes, and do not treat the section as
+appendable just because the release has not gone out. It is not yours to add to *or* to trust.
+
+**In a PR the changelog is never added to.** No new entries, and no `== Unreleased` section - a
+shipped section is finished, and the in-flight section belongs to the generator. There is no window
+in which a PR contributes an entry.
+
+**The one edit a PR may make is correcting a factual error in text that is already there.** astubbs#198 did
+exactly this: a Dependencies entry said the Kafka client stayed on `3.9.1` when the pom had moved to
+`3.9.2`. A wrong statement in a published artefact does not get better by waiting for the next
+generation pass, so fix it. The test is whether you are *changing an existing claim to be true*
+(allowed) or *adding information about a change* (the generator's job, not yours).
+
+The policy removes the file that every PR used to touch - it appeared in 30 of the last 30 master commits,
 dragging the generated `README.adoc` with it - and removes the ordering problem where an entry had to
 cite a PR number that did not exist when the entry was written.
 
@@ -267,16 +286,51 @@ section. The judgement it applies, and that a human should re-apply before freez
   confluentinc; make issue links explicit (`.../issues/NN[#NN]`), since GitHub numbers issues and PRs
   from one sequence.
 
-**Still live, and now inert:** the `PR Checklist` gate's changelog rule
-(`.github/scripts/changelog-ref-gate.js`) fails a human PR that *adds* a `CHANGELOG.adoc` entry citing
-no issue. Since PRs no longer touch the file, it should never fire - it remains a guard for anyone
-hand-editing the frozen sections.
+### The `PR Checklist` changelog gate is a different, narrower check
+
+`.github/scripts/changelog-ref-gate.js` fails a human PR that adds a `CHANGELOG.adoc` bullet under
+`Breaking`, `Improvements`, `Fixes` or `Examples` without an explicit `/issues/NN` link. **Do not read
+a green gate as compliance with the rule above** - it is neither a subset nor a superset of it, and it
+is not dormant:
+
+- It **passes** entries the policy forbids. The gate only cares about the *citation*, so an added
+  entry that links an issue sails through. astubbs#57's entries all cite issues.
+- It **fires** on the one edit the policy allows. The gate cannot tell an edit from an addition - its
+  own header explains that matching removed bullets against added ones was tried and abandoned as the
+  subtlest code in the file - so a correction like astubbs#198's looks like a new entry. That is what
+  `changelog-ref: N/A - <reason>` on its own line in the PR body is for; the workflow names this case
+  explicitly.
+- PRs **do** still touch the file. astubbs#51, astubbs#57, astubbs#105 and astubbs#106 were all open before this policy landed and
+  all modify `CHANGELOG.adoc`; every PR predating the policy is in the same position.
+
+So the gate enforces the *citation convention* on entries, and a human author and reviewer enforce
+"no entries in a PR". Tightening it to reject *every* addition was considered and rejected: "adds an
+entry" and "corrects an existing one" are both `+*` lines and are not mechanically distinguishable -
+the gate's own header records that matching removed bullets against added ones was built and then
+abandoned as the subtlest code in the file. A blanket rule's only escape hatch would be a
+self-declared `changelog-ref: N/A - <reason>` in the PR body, which legitimises a violating addition
+exactly as easily as a legitimate correction: no enforcement the written rule does not already have,
+at the cost of an opt-out on every correction.
 
 ## Issue references
 
 Every upstream issue now has a **fork mirror** (astubbs#44, astubbs#117-astubbs#195, label `upstream-mirror`), so a
 reference has a fork-local number a reader can click. Find one with
 `gh issue list -R astubbs/parallel-consumer --label upstream-mirror --search "upstream #NNN"`.
+
+**Working a mirrored issue? Read the upstream original too - body and comments.**
+`gh issue view <N> -R confluentinc/parallel-consumer --json body,comments`. Every mirror says
+"Summarised, not copied", which makes it one agent's reading of the issue rather than the issue.
+Verify the summary against the original and against the code before fixing or documenting anything.
+This is not hypothetical: astubbs#194's summary said the Mutiny dependency "requires a higher
+bytecode level", while confluentinc#906's reporter had written *"I think the compiler target for
+that dependency is 17"* - the detail that actually mattered. A fix followed the summary, set
+`release.target=9`, compiled green, and shipped a jar that died with `UnsupportedClassVersionError`
+on Java 8 and 11. astubbs#171 shows the same failure in its **Fork status** notes rather than its
+summary - "`shutdownTimeout` and `drainTimeout` (default 30s)" reads as one shared default, where the
+code has two (10s and 30s) - so check the mirror's added commentary as sceptically as its summary.
+When the mirror turns out to be wrong, say so in the PR **and correct the mirror**, or the next
+reader inherits the same error.
 
 **The convention: below #1000, say which repo you mean.** `astubbs#119` for this fork,
 `confluentinc#857` for the original - or a hyperlink, which qualifies it just as well. Add `PR` or
@@ -291,6 +345,19 @@ does not auto-link there, and a bare `#NN` in a comment silently resolves agains
 is posted in.
 
 At or above #1000 a bare number is unambiguous, because only this fork can have one.
+
+**Check it before you push: `bin/check-issue-refs.sh`.** The `PR Checklist` workflow fails a PR that
+adds an unqualified reference, and finding that out from CI costs a push cycle for a one-character
+fix. The script applies the same rule as the gate, because it calls the same
+`.github/scripts/issue-ref-gate.js` module rather than a second copy of it - so the rule cannot drift
+from CI. It judges the working tree, like `bin/check-copyright-headers.sh`, so uncommitted edits are
+caught too. Only lines you *add* are scanned; pre-existing bare refs in a file you touch are fine.
+
+The *inputs* can differ in one narrow case, and only in the safe direction: CI reads patches from
+GitHub's `pulls.listFiles`, which omits `patch` for a very large diff, and the gate skips a file it
+cannot see - while the local script builds its own patch with `git diff` and still checks it. So a
+green local run is not a promise that CI has looked at every file, but a red one is always real. It
+can flag something CI would silently pass; it cannot pass something CI would flag.
 That holds only while confluentinc's numbering stays below 1000 - it is dormant rather than
 archived, so it still creeps. Measure the headroom rather than trusting a figure written here:
 `gh api 'repos/confluentinc/parallel-consumer/issues?state=all&per_page=1&sort=created&direction=desc' --jq '.[0].number'` -
@@ -464,6 +531,54 @@ This is a maintained hard fork of the effectively-archived `confluentinc/paralle
 **The `upstream:` half needs the same discipline, and nothing else maintains it.** `upstream-sweep.sh` reports drift; it never writes. When it flags an entry, correct `upstream.status` and bump `last_checked` in the same pass - an item left unfixed is re-reported every run, which teaches you to skim past the report, and then it stops working at all. Verify against GitHub rather than the entry: `confluentinc#548` sat recorded `open` while it had been merged since 2023, and a header note in the same file asserted a third answer.
 
 Branch naming and commit trailers are git conventions rather than upstream-mapping facts, so they live under [Commits](#commits).
+
+### Mirror format
+
+Every open upstream issue has a mirror here. When you create one, or edit one:
+
+- **Title `upstream #NNN: <description>`.** The `upstream #NNN:` prefix is the join to upstream and
+  never changes. The description half started as upstream's own title, but it is **ours to rewrite** -
+  many upstream titles name only where a failure surfaced ("Error in onPartitionsAssigned") and
+  contain no term anyone would search for. Retitle once the cause is actually known.
+- **Always record the upstream title verbatim in the body header**, whether or not the mirror's title
+  still matches it: `> Upstream title: *"..."*`. Unconditional on purpose. The obvious rule - "record
+  it when you retitle" - is the error-prone one: it needs whoever retitles to remember, and it leaves
+  a reader unable to tell whether any given mirror's title is upstream's words or ours without opening
+  upstream to compare. Recording it always makes the mirror self-describing and the mapping lossless.
+- **The body is a summary that captures the original**, not a verbatim copy - a landing page that
+  preserves the substance and links out. **No `@mentions` in mirrored content**, or the import
+  notifies people who never opted in.
+- **Labels:** `upstream-mirror`, one area label, one type label.
+- **Cross-repo references in the body are fully qualified** - `confluentinc/parallel-consumer#NN`.
+  This is the one place the house prose form does not apply: `upstream #NN` does not auto-link on
+  GitHub, and a bare `#NN` resolves against the fork's own numbering. See
+  [Issue references](#issue-references).
+- **Read the upstream original before acting on a mirror** - see [Issue references](#issue-references)
+  for why the summary is not a substitute, and correct the mirror when it turns out to be wrong.
+
+The header block:
+
+```markdown
+> **Mirror of [confluentinc/parallel-consumer#NNN](https://github.com/confluentinc/parallel-consumer/issues/NNN)**
+> Upstream title: *"<upstream's own title, verbatim>"*
+> Opened by [<author>](https://github.com/<author>), <YYYY-MM-DD> ·
+> <N> comments upstream · last upstream activity <YYYY-MM-DD>
+> Summarised, not copied. Discussion belongs here - upstream is unmaintained and may be archived.
+
+## Summary
+<2-6 sentences: symptom, conditions, what the thread established>
+
+## Fork status
+<fixed-in / investigating / not started, with links to fork PRs and docs/solutions/ entries>
+```
+
+Mirrors created before this convention may lack the upstream title line. Add it when you touch one;
+there is no value in a bulk backfill pass.
+
+`docs/plans/2026-08-04-001-chore-mirror-upstream-issues-plan.md` carries the original bulk-import plan
+and what the run taught. Read it for *why*, not *how* - it is a dated record, so its own copy of this
+format has since drifted (it proposed a `confluentinc#NNN:` title prefix; the import shipped
+`upstream #NNN:`, which is what the mirrors actually use). This section is the live one.
 
 ### Backlinking upstream
 
