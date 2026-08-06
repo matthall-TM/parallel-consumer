@@ -21,7 +21,7 @@ Surfaced by the PCMetrics late-registration orphan: on that same failing-shutdow
 thread could register a meter while the control thread ran `pcMetrics.close()`, leaving the meter
 orphaned in a (often user-supplied) registry.
 
-#57 fixed that **defensively at the metrics end only** - `PCMetrics.track()` now removes a late
+astubbs#57 fixed that **defensively at the metrics end only** - `PCMetrics.track()` now removes a late
 registration under `metersLock` instead of merely skipping it. That is a real fix for a real leak,
 and it is deliberately not a fix for the ordering problem above.
 

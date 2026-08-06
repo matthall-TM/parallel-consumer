@@ -26,7 +26,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
  * reverted to a {@code List}.
  *
  * <p><strong>Scope:</strong> this guards the <a href="https://github.com/confluentinc/parallel-consumer/issues/859">upstream #859</a> tracking-set de-duplication only. It does
- * <em>not</em> verify the #57 {@code PartitionStateManager} codec-manager caching, and cannot do so
+ * <em>not</em> verify the astubbs#57 {@code PartitionStateManager} codec-manager caching, and cannot do so
  * through the tracked-meter count: the {@code Set} de-dup already collapses the duplicate
  * registrations the caching would avoid, and {@link PartitionState}'s own per-instance
  * {@code OffsetMapCodecManager} (constructed per assignment) re-registers the same fixed-id meter

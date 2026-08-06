@@ -3,7 +3,7 @@
 **Generated file - do not edit by hand.** Regenerate with `bin/todo-index.sh`
 (`bin/todo-index.sh --check` fails if this file is stale).
 
-Every `TODO` / `FIXME` / `XXX` marker in the tracked tree, grouped by module. **87 marker(s)** at
+Every `TODO` / `FIXME` / `XXX` marker in the tracked tree, grouped by module. **88 marker(s)** at
 the time of generation.
 
 ## Prioritised? See the refactoring backlog
@@ -137,7 +137,11 @@ that line, leave it in the code - it will show up here.
 **`parallel-consumer-core/src/main/java/io/confluent/parallelconsumer/state/PartitionStateManager.java`**
 
 - todo remove static
-- OffsetMapCodecManager<K, V> om = new OffsetMapCodecManager<>(module); // todo remove throw away instance creation - confluentinc#233
+- TODO(refactor): decode-only + single-threaded today, so sharing one instance is safe; NOT
+
+**`parallel-consumer-core/src/main/java/io/confluent/parallelconsumer/state/ShardManager.java`**
+
+- TODO(refactor): re-walks every shard queue, duplicating the SHARDS_SIZE traversal above
 
 **`parallel-consumer-core/src/main/java/io/confluent/parallelconsumer/state/WorkContainer.java`**
 

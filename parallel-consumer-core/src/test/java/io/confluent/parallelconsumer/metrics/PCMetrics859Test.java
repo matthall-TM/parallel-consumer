@@ -112,7 +112,7 @@ class PCMetrics859Test {
     }
 
     /**
-     * #57 shutdown race: a meter registered after {@code close()} must be left neither in the tracking
+     * astubbs#57 shutdown race: a meter registered after {@code close()} must be left neither in the tracking
      * set NOR orphaned in the meter registry. This models the timeout/exception shutdown path where the
      * broker-poll thread is still alive (a rebalance/commit registering meters) while the control thread
      * runs {@code close()}. The register* path does {@code register()} (outside the lock) then
