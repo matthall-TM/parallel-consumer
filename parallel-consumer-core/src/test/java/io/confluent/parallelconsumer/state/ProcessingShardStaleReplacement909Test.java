@@ -52,7 +52,7 @@ class ProcessingShardStaleReplacement909Test {
     }
 
     /**
-     * Exact reproduction of the PR #909 race condition timeline:
+     * Exact reproduction of the confluentinc#909 race condition timeline:
      * <ol>
      *   <li>Control thread adds work at offset 200 for key "K_B" at epoch N</li>
      *   <li>Rebalance happens (epoch advances to N+2)</li>
