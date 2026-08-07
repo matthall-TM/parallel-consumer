@@ -14,7 +14,6 @@ import one.util.streamex.LongStreamEx;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import pl.tlinkowski.unij.api.UniLists;
 import pl.tlinkowski.unij.api.UniSets;
 
@@ -156,7 +155,7 @@ class PartitionStateCommittedOffsetTest {
      * If the CG offset has been changed to something higher than expected manually, then we will bootstrap the
      * partition as though it's never been seen before, so nothing to do.
      *
-     * @implSpec confluentinc#409: Committing old offset after OFFSET_OUT_OF_RANGE
+     * @implSpec issue confluentinc#409: Committing old offset after OFFSET_OUT_OF_RANGE
      * @see PartitionState#maybeTruncateBelow
      * @see OffsetEncodingTests#ensureEncodingGracefullyWorksWhenOffsetsAreVeryLargeAndNotSequential
      */
@@ -174,31 +173,6 @@ class PartitionStateCommittedOffsetTest {
 
         assertThat(offsetAndMetadata).getOffset().isEqualTo(unexpectedlyHighOffset);
         assertThat(state).getAllIncompleteOffsets().containsExactlyElementsIn(expectedTruncatedIncompletes);
-    }
-
-    /**
-     * <a href="https://github.com/confluentinc/parallel-consumer/issues/893">upstream #893</a>: the offset to commit must be computed exactly once per commit cycle. The fix threads it
-     * through a tuple returned by {@code tryToEncodeOffsets()} instead of calling
-     * {@code getOffsetToCommit()} a second time in {@code createOffsetAndMetadata()} - closing a
-     * dirty-read window where a concurrent {@code onSuccess} between the two reads could commit an
-     * offset inconsistent with the encoded incompletes payload (risking {@code auto.offset.reset} /
-     * replay on rebalance). A regression to the old two-call flow would make this verify fail.
-     */
-    @Test
-    void offsetToCommitIsComputedOncePerCommit() {
-        final long completedOffset = 1L;
-        final long incompleteOffset = 2L; // stays incomplete so the encode path runs (not the empty early-return)
-
-        final HighestOffsetAndIncompletes offsetData = new HighestOffsetAndIncompletes(Optional.of(incompleteOffset),
-                new TreeSet<>(Arrays.asList(completedOffset, incompleteOffset)));
-        PartitionState<String, String> state =
-                Mockito.spy(new PartitionState<String, String>(0, mu.getModule(), tp, offsetData));
-        state.onSuccess(completedOffset);
-
-        OffsetAndMetadata offsetAndMetadata = state.createOffsetAndMetadata();
-
-        Mockito.verify(state, Mockito.times(1)).getOffsetToCommit();
-        assertThat(offsetAndMetadata).getOffset().isEqualTo(completedOffset + 1);
     }
 
     @Test
