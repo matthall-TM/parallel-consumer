@@ -150,6 +150,16 @@ bin/performance-test.sh
   uncontended/own broker: if it then passes it was contention; if it still fails, investigate the code — do
   not mask it). Loosening deadlines to go green can hide exactly the bugs this library exists to prevent.
   When you do change a test, say in the commit/PR *which* of the two causes you established and how.
+- **A new test class is not running until you have watched it run.** `PCMetricsTest859` matched none of
+  Surefire's include patterns (`Test*`, `*Test`, `*Tests`, `*TestCase` - this repo declares no
+  `<includes>`, so the defaults apply), so its six regression tests were never collected, and sat
+  dormant across four commits while CI stayed green. Put the issue number *before* the suffix:
+  `PCMetrics859Test`. Prove it with `./mvnw -pl <module> -am test -Dtest=<Name> -DfailIfNoTests=true`
+  (which turns "matched nothing" into a failure instead of a silent no-op), or check that
+  `target/surefire-reports/<FQCN>.txt` exists - an absent report means the class never ran, and nothing
+  warns you. `TestConventionRules` now fails the build for this, but it is wired per module by a thin
+  `TestConventionsArchTest`, so **a new module has no guard until you add one**. Integration tests are
+  selected by package instead, so an `*IT` name there is correct.
 - **Check the ambient probe autopsy first when a broker IT fails.** Every broker integration test failure
   log includes an `=== AMBIENT PROBE AUTOPSY ===` block (grep for it) with rebalance-dwell / lag-stagnation
   violations and per-partition frozen-committed detail — it answers exactly the "contention artifact vs
@@ -560,6 +570,18 @@ Keep the existing subject convention for *upstream* references (`... (#893)`, `c
   - **Rebase-merge as-is.** Right only when the existing commits are already clean and atomic.
   Releases after 0.6.0.0 generate their notes from the commit log, so this choice decides what a
   future changelog has to work with.
+- **`--theirs`/`--ours` take the whole file; a conflict is one hunk.** Updating a long-lived branch
+  from master, five files conflicted on a single comment line each and were resolved with
+  `git checkout --theirs <file>`. That took master's *entire* version of each, discarding everything
+  else the branch had done in them: astubbs#57 lost the `confluentinc#905` gauge (which surfaced as
+  `expected: 785.0 but was: -1.0`, the "no such gauge" sentinel) and the whole
+  `confluentinc#893` regression test, which surfaced as nothing at all. Before using either flag,
+  confirm the branch changed nothing else in that file - `git diff <merge-base>..<pre-merge-tip> -- <file>`
+  - and afterwards `git diff <pre-merge-tip>..HEAD -- <files>`, reading every removal. Then **run the
+  tests**: a conflict resolution is a code change, and this class is invisible to diff-vs-base review
+  because taking the other side of a merge does not render as a deletion. Twelve review rounds missed
+  it; the round that ran the tests caught it. When a file has vanished, `git log` will not tell you
+  which merge ate it without `--full-history`.
 - **Closing something as superseded: link both directions, and link a durable anchor.** Name the
   successor from the closed PR *and* the predecessor from the successor - a reader arrives from
   whichever side they happen to know about, and the one-way link strands the other half. If the
