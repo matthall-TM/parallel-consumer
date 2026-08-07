@@ -18,7 +18,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 /**
- * Regression test for upstream PR #909: a stale {@link WorkContainer} at the same offset
+ * Regression test for confluentinc#909: a stale {@link WorkContainer} at the same offset
  * blocks fresh work from being added after rebalance.
  * <p>
  * The race condition: during rebalance, {@code removeStaleContainers()} runs but can't clean
