@@ -173,10 +173,10 @@ Continuation.
 BOLD=$(changelog '== 0.6.0.0
 
 * *Constrained* and **unconstrained** bold.
-* Package names (`io.confluent.parallelconsumer.*`) keep their asterisk.')
+* Package names (`bz.stub.parallelconsumer.*`) keep their asterisk.')
 assert "bold and code spans" \
     '- **Constrained** and **unconstrained** bold.
-- Package names (`io.confluent.parallelconsumer.*`) keep their asterisk.' \
+- Package names (`bz.stub.parallelconsumer.*`) keep their asterisk.' \
     "$(render "$BOLD" 0.6.0.0)"
 
 # AsciiDoc bold is *constrained*: bare asterisks surrounded by whitespace are literal text, not

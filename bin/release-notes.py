@@ -163,7 +163,7 @@ def convert_prose(text, repo_url, ref):
 
 def convert_inline(text, repo_url, ref):
     # Backticks delimit monospace in both languages; never rewrite what is inside one
-    # (`io.confluent.parallelconsumer.*` must not be read as an emphasis marker).
+    # (`bz.stub.parallelconsumer.*` must not be read as an emphasis marker).
     parts = text.split("`")
     for i in range(0, len(parts), 2):
         parts[i] = convert_prose(parts[i], repo_url, ref)
