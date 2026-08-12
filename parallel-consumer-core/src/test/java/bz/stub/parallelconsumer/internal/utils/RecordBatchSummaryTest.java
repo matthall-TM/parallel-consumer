@@ -1,4 +1,4 @@
-package io.confluent.csid.utils;
+package bz.stub.parallelconsumer.internal.utils;
 
 /*-
  * Copyright (C) 2026 Antony Stubbs and contributors
@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 import static com.google.common.truth.Truth.assertThat;
-import static io.confluent.csid.utils.RecordBatchSummary.MAX_PARTITIONS_LISTED;
+import static bz.stub.parallelconsumer.internal.utils.RecordBatchSummary.MAX_PARTITIONS_LISTED;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;

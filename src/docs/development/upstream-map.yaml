@@ -312,6 +312,6 @@ entries:
       2026-08-05: fixed on the fork (mirrors astubbs#169/astubbs#170) by branch
       fix/log-verbosity-batch - written independently of #918/#919, which are
       unmerged upstream and predate this fork's internals. Both lines now carry a
-      bounded summary (io.confluent.csid.utils.RecordBatchSummary) with the full
+      bounded summary (bz.stub.parallelconsumer.internal.utils.RecordBatchSummary) with the full
       object left at DEBUG.
 

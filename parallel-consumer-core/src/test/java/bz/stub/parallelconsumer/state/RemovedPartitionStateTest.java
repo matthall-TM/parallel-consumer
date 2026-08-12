@@ -1,11 +1,11 @@
-package io.confluent.parallelconsumer.state;
+package bz.stub.parallelconsumer.state;
 
 /*-
  * Copyright (C) 2026 Antony Stubbs and contributors
  */
 
 import ch.qos.logback.classic.Level;
-import io.confluent.csid.utils.LogCapture;
+import bz.stub.parallelconsumer.internal.utils.LogCapture;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.Test;
 

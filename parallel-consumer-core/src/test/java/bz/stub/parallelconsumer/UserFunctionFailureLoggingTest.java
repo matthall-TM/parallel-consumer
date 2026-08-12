@@ -1,12 +1,12 @@
-package io.confluent.parallelconsumer;
+package bz.stub.parallelconsumer;
 
 /*-
  * Copyright (C) 2026 Antony Stubbs and contributors
  */
 
 import ch.qos.logback.classic.Level;
-import io.confluent.csid.utils.LogCapture;
-import io.confluent.parallelconsumer.internal.AbstractParallelEoSStreamProcessor;
+import bz.stub.parallelconsumer.internal.utils.LogCapture;
+import bz.stub.parallelconsumer.internal.AbstractParallelEoSStreamProcessor;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
