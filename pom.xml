@@ -2,6 +2,7 @@
 <!--
 
     Copyright (C) 2020-2026 Confluent, Inc. and contributors
+    Modifications Copyright (C) 2026 Antony Stubbs and contributors
 
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -912,7 +913,7 @@ This build was invoked on a SUBSET of the reactor (e.g. `-pl &lt;module&gt;`), s
   Build the whole reactor:      ./mvnw test-compile          (from the repo root)
   ...or pull in dependencies:   ./mvnw -pl &lt;module&gt; -am test-compile
 A subset build also skips `generate-test-sources`, which is where the Google Truth assertion subjects
-(io.confluent.parallelconsumer.ManagedTruth and friends) are generated - so it is also how you end up with
+(bz.stub.parallelconsumer.ManagedTruth and friends) are generated - so it is also how you end up with
 "cannot find symbol: class ManagedTruth". See "Building and running the tests" in AGENTS.md.
                                     </message>
                                 </reactorModuleConvergence>

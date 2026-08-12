@@ -79,7 +79,7 @@ Narrowing any of these to one module needs `-am` as well as `-pl`
 
 ### Why: the Truth assertion classes are generated, not source
 
-The tests assert through `io.confluent.parallelconsumer.ManagedTruth` and a large family of
+The tests assert through `bz.stub.parallelconsumer.ManagedTruth` and a large family of
 `*Subject` classes. **None of these are in source control.** They are produced by
 `truth-generator-maven-plugin` (see `parallel-consumer-core/pom.xml`), bound to the
 **`generate-test-sources`** phase, and written to:
@@ -92,11 +92,11 @@ parallel-consumer-core/target/generated-test-sources/truth-assertions-templates/
 That is ~155 generated `.java` files under `target/`, which is git-ignored. So they exist only after
 a build that actually reaches `generate-test-sources`. Anything earlier in the lifecycle - or any
 invocation that excludes core from the reactor - leaves them absent, and the test sources that
-`import static io.confluent.parallelconsumer.ManagedTruth.assertThat;` then fail to compile.
+`import static bz.stub.parallelconsumer.ManagedTruth.assertThat;` then fail to compile.
 
 The same phase also runs `build-helper`'s `add-test-source`, which is what puts
 `src/test-integration/java` on the test compile path - so the same mistake also produces
-`package io.confluent.parallelconsumer.integrationTests does not exist`.
+`package bz.stub.parallelconsumer.integrationTests does not exist`.
 
 ### The error, and what actually causes it
 
@@ -105,11 +105,11 @@ If you are here because you searched for this ([astubbs#180](https://github.com/
 ```
 [ERROR] .../ProducerManagerTest.java:[42,44] cannot find symbol
   symbol:   class ManagedTruth
-  location: package io.confluent.parallelconsumer
+  location: package bz.stub.parallelconsumer
 [ERROR] .../ProducerManagerTest.java:[42,1] static import only from classes and interfaces
 ```
 
-or, in an IDE, `io.confluent.parallelconsumer.ManagedTruth.assertThat cannot be found`.
+or, in an IDE, `bz.stub.parallelconsumer.ManagedTruth.assertThat cannot be found`.
 
 **Nothing is wrong with the repository or with your dependencies.** The generator has not run.
 
