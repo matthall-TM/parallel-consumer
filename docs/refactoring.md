@@ -68,11 +68,11 @@ so a major-release prep can action them in one pass.
   `origin/refactor/deprecate-jstream` @8a8f6508.
 - **Rename the enum to the standard pattern** (public enum rename) -
   `origin/refactor/minor-changes` @193bbf80.
-- **Rehome `LongPollingMockConsumer` out of `io.confluent.csid.utils`.** astubbs#159 /
+- **Rehome `LongPollingMockConsumer` out of `bz.stub.parallelconsumer.internal.utils`.** astubbs#159 /
   confluentinc#526 moved it from the test-jar into the main artefact and *deliberately kept the FQN*,
   so downstream users migrate by deleting a `<classifier>tests</classifier>` dependency and changing
   no code. But a supported test-support class does not belong in the internal-utils grab-bag: at the
-  restructure it should go to `io.confluent.parallelconsumer.testing`, or into its own
+  restructure it should go to `bz.stub.parallelconsumer.testing`, or into its own
   `parallel-consumer-test-support` module (the `kafka-streams-test-utils` shape). Do it **as part of**
   the package restructure (design ref confluentinc#271), not separately - two package moves is two
   migrations for the same users.
