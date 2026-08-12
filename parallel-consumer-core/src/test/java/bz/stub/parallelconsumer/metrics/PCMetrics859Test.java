@@ -1,4 +1,4 @@
-package io.confluent.parallelconsumer.metrics;
+package bz.stub.parallelconsumer.metrics;
 
 /*-
  * Copyright (C) 2026 Antony Stubbs and contributors

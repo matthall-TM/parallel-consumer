@@ -1,11 +1,11 @@
-package io.confluent.parallelconsumer.state;
+package bz.stub.parallelconsumer.state;
 
 /*-
  * Copyright (C) 2026 Antony Stubbs and contributors
  */
 
-import io.confluent.parallelconsumer.ParallelConsumerOptions;
-import io.confluent.parallelconsumer.internal.PCModuleTestEnv;
+import bz.stub.parallelconsumer.ParallelConsumerOptions;
+import bz.stub.parallelconsumer.internal.PCModuleTestEnv;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.MockConsumer;
 import org.apache.kafka.clients.consumer.OffsetResetStrategy;
@@ -19,7 +19,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 /**
  * Regression for the <a href="https://github.com/confluentinc/parallel-consumer/issues/859">confluentinc#859</a> meter leak via the real rebalance path: repeated partition assign/revoke
- * cycles must not grow {@link io.confluent.parallelconsumer.metrics.PCMetrics}'s registered-meter
+ * cycles must not grow {@link bz.stub.parallelconsumer.metrics.PCMetrics}'s registered-meter
  * tracking set. Before the fix the tracking collection was a {@code List}, so the fixed-id
  * offset-encoding meter re-registered on every assignment accumulated duplicates unbounded; the fix
  * makes it a de-duplicating {@code Set} (<a href="https://github.com/confluentinc/parallel-consumer/issues/859">confluentinc#859</a>). Verified: this test fails when the {@code Set} is
@@ -38,7 +38,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
  * (same reason as {@link WorkManagerTest}).
  *
  * @see PartitionStateManager
- * @see io.confluent.parallelconsumer.metrics.PCMetrics859Test
+ * @see bz.stub.parallelconsumer.metrics.PCMetrics859Test
  */
 @Execution(ExecutionMode.SAME_THREAD)
 @Slf4j
