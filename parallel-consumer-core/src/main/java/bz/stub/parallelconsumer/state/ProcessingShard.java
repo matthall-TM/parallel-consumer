@@ -67,7 +67,14 @@ public class ProcessingShard<K, V> {
                 log.debug("Replacing stale entry (epoch {}) for offset {} with fresh one (epoch {})",
                         existing.getEpoch(), key, wc.getEpoch());
                 entries.put(key, wc);
-                // availableWorkContainerCnt stays the same since we're replacing, not adding
+                // availableWorkContainerCnt stays the same since we're replacing, not adding - provided the
+                // stale entry was still awaiting selection. If it had already been taken as work,
+                // getWorkIfAvailable() decremented the count when it took it, and nothing re-increments it
+                // here, so this shard's available work is undercounted until the next add. That is a
+                // backpressure-gauge inaccuracy only, in the same spirit as the clamp in
+                // dcrAvailableWorkContainerCntByDelta(): no record is lost, because getWorkIfAvailable()
+                // scans entries directly rather than gating on the count, and handleFutureResult() drops a
+                // stale in-flight result without touching the shard, so it cannot remove this fresh entry.
             } else {
                 log.debug("Entry for {} already exists in shard queue, dropping record", wc);
             }
