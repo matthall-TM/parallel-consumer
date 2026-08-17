@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static bz.stub.parallelconsumer.internal.utils.ThreadUtils.sleepOrFail;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static pl.tlinkowski.unij.api.UniMaps.of;
@@ -78,7 +79,7 @@ class ConsumerManagerCommitRetryBudgetTest {
                     super.commitSync(offsets);
                     return;
                 }
-                sleep(ATTEMPT_DURATION);
+                sleepOrFail(ATTEMPT_DURATION, "Interrupted while mocking a slow commit");
                 throw new TimeoutException("Broker unreachable (mocking)");
             }
         };
@@ -96,14 +97,5 @@ class ConsumerManagerCommitRetryBudgetTest {
 
         assertThat(attempts.get()).isAtMost(ATTEMPT_LIMIT);
         assertThat(attempts.get()).isAtLeast(2); // it must still RETRY - giving up on the first attempt is the other failure
-    }
-
-    private static void sleep(Duration duration) {
-        try {
-            Thread.sleep(duration.toMillis());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while mocking a slow commit", e);
-        }
     }
 }

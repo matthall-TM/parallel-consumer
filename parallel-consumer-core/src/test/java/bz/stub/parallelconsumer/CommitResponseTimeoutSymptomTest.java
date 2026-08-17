@@ -4,7 +4,7 @@ package bz.stub.parallelconsumer;
  * Copyright (C) 2026 Antony Stubbs and contributors
  */
 
-import bz.stub.parallelconsumer.internal.InternalRuntimeException;
+
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.MockConsumer;
@@ -27,7 +27,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
+import static bz.stub.parallelconsumer.internal.utils.ThreadUtils.sleepOrFail;
 import static com.google.common.truth.Truth.assertThat;
 import static pl.tlinkowski.unij.api.UniLists.of;
 
@@ -42,11 +44,17 @@ import static pl.tlinkowski.unij.api.UniLists.of;
  *         broker-poll thread survives and no waiter ever times out
  *         ({@link #aRebalanceStormUnderAHighFailureRateNeitherStallsNorKillsTheConsumer()});</li>
  *     <li>when the poll thread dies for some <em>other</em> reason, the user must be told what that
- *         reason was rather than being handed the timeout, which names neither the failing subsystem
- *         nor the failure ({@link #aDeadPollThreadReportsItsOwnCauseNotTheCommitResponseTimeout()}).</li>
+ *         reason was, at the moment it happens, rather than being handed the timeout, which names
+ *         neither the failing subsystem nor the failure
+ *         ({@link #aDeadPollThreadReportsItsOwnCauseNotTheCommitResponseTimeout()});</li>
+ *     <li>and when the poll thread is merely <em>slow</em>, the timeout must be reported as itself,
+ *         because the two produce the same observable and only one of them is a dead poller
+ *         ({@link #aLivePollThreadThatIsMerelySlowReportsTheTimeoutItActuallyWaited()}).</li>
  * </ol>
  * The second is the part the fixes for the known triggers could never cover: they removed two ways to
- * kill that thread, and every remaining way still produced the same uninformative message.
+ * kill that thread, and every remaining way still produced the same uninformative message. The third
+ * is what stops the cure becoming the disease - a message that asserts a death it has not established
+ * is the same defect wearing different words.
  * <p>
  * Deliberately not a subclass of {@link CommitRejectionTestBase}. That base pins a different property
  * - one rejection reason at a time, rejected only at start-up, asserting the offsets are not recorded
@@ -54,6 +62,19 @@ import static pl.tlinkowski.unij.api.UniLists.of;
  * test here is the reported <em>workload</em>: rejections recurring for the whole run against a large
  * backlog of retrying records, where a fix that deferred a commit but never re-requested one would
  * pass the base and stall here.
+ * <p>
+ * Nor of {@link MockConsumerTestBase}, and this is the closer call, since that base does own the
+ * manual rebalance dance these tests repeat. Four things it fixes are variables here: it hardcodes
+ * <em>one</em> partition and one record key, where the reported workload is {@value #KEYS} keys across
+ * {@value #PARTITIONS} partitions under {@code KEY} ordering - which is what makes the rejections land
+ * against a real backlog rather than a queue of one; it builds PC in {@code @BeforeEach} from
+ * per-<em>class</em> options, while these three scenarios need three different consumers and two
+ * different {@code offsetCommitTimeout}s; and its teardown asserts the failure cause is null, which two
+ * of the three deliberately produce. Extending it would mean overriding the assignment, the record
+ * model and the teardown, and splitting one story into three files - so the wiring would be inherited
+ * and everything that matters overridden. Generalising the base to take a partition count and a key
+ * supplier would be the real fix, and it belongs in a change that can re-verify the six classes already
+ * on it, not in this one.
  */
 @Slf4j
 @Timeout(180)
@@ -177,20 +198,28 @@ class CommitResponseTimeoutSymptomTest {
 
     /**
      * When the poll thread dies of something PC does not classify, the reported failure must name that
-     * something.
+     * something - and must not wait out {@code offsetCommitTimeout} first.
      * <p>
      * {@link AuthorizationException} stands in for the open-ended set of ways that thread can die
      * (broker down, offset encoding, authorization) which no per-exception fix covers. The control
      * thread is already blocked in {@code commitAndWait()} when it happens, so the poller's own error
      * is otherwise never reported at all.
      * <p>
-     * Discriminating: without the supervise-on-commit-failure path, the cause chain contains only the
-     * commit-response timeout and this exception is nowhere in it - which is exactly the position the
-     * reporter of astubbs#177 was left in.
+     * <b>The timeout is the control, not the mechanism.</b> {@code offsetCommitTimeout} is set to a
+     * minute here while the await allows half of it: the poller publishes its death through
+     * {@link ConsumerOffsetCommitter#notifyPollerDied}, so the waiter is released by an <em>event</em>
+     * and this finishes in well under a second. Remove that call and the only way out is the timeout,
+     * which cannot arrive inside the await - so the test fails, and it fails without asserting on a
+     * clock. The chain assertion below is the same statement made causally: a timeout report appearing
+     * at all means the event path did not fire.
+     * <p>
+     * Discriminating: without the death notification the run ends after a full minute with
+     * {@code Timeout waiting for commit response} and this exception nowhere in the chain - exactly the
+     * position the reporter of astubbs#177 was left in.
      */
     @Test
     void aDeadPollThreadReportsItsOwnCauseNotTheCommitResponseTimeout() {
-        final Duration commitTimeout = Duration.ofSeconds(1);
+        final Duration commitTimeout = Duration.ofMinutes(1);
         final String pollThreadFailure = "Not authorized to commit (mocking)";
 
         var mockConsumer = new MockConsumer<String, String>(OffsetResetStrategy.EARLIEST) {
@@ -216,27 +245,88 @@ class CommitResponseTimeoutSymptomTest {
         // isDone() also gives the happens-before edge that publishes failureReason to this thread.
         // Do not "fix" this into awaiting getFailureCause(): a null cause is exactly what a
         // regression here would produce, and awaiting it would hide that.
-        Awaitility.await().atMost(Duration.ofSeconds(60)).untilAsserted(() ->
+        // Half of offsetCommitTimeout. Reaching this ceiling means the waiter was NOT released by the
+        // death event and is sitting out its full minute - see the class-level note above.
+        Awaitility.await().atMost(commitTimeout.dividedBy(2)).untilAsserted(() ->
                 assertThat(parallelConsumer.isClosedOrFailed()).isTrue());
 
         Exception failureCause = parallelConsumer.getFailureCause();
         assertThat(failureCause).isNotNull();
 
         var chain = causeChain(failureCause);
+        var everyMessage = chain.stream()
+                .flatMap(t -> Stream.concat(Stream.of(t), java.util.Arrays.stream(t.getSuppressed())))
+                .map(t -> String.valueOf(t.getMessage()))
+                .collect(java.util.stream.Collectors.toList());
 
         // the real reason must be reachable, not replaced by the symptom
         assertThat(chain.stream().anyMatch(t -> t instanceof AuthorizationException)).isTrue();
         assertThat(chain.stream().anyMatch(t -> String.valueOf(t.getMessage()).contains(pollThreadFailure))).isTrue();
 
-        // the commit-response timeout is still recorded, and must state the timeout it actually
-        // waited. It used to interpolate an unrelated 30s constant, so this number was always wrong.
-        var commitTimeoutReport = chain.stream()
-                .flatMap(t -> java.util.Arrays.stream(t.getSuppressed()))
-                .filter(InternalRuntimeException.class::isInstance)
-                .filter(t -> String.valueOf(t.getMessage()).contains("Timeout waiting for commit response"))
+        // the waiter was told, so it says so
+        assertThat(everyMessage.stream().anyMatch(m -> m.contains("broker poll thread has died"))).isTrue();
+
+        // and the symptom is absent entirely rather than merely demoted: its presence would mean the
+        // waiter timed out, which on this path is the regression itself.
+        assertThat(everyMessage.stream().noneMatch(m -> m.contains("Timeout waiting for commit response"))).isTrue();
+    }
+
+    /**
+     * The other branch: the poll thread is <b>alive</b> and simply has not answered in time. Here the
+     * timeout is the whole story, and must be reported as itself - with the timeout that was actually
+     * configured.
+     * <p>
+     * This is the branch the death event deliberately does not cover, so it is the one that proves the
+     * two are not conflated. A commit that blocks on the poll thread produces the identical observable
+     * for the control thread - no response within {@code offsetCommitTimeout} - and the two must not
+     * report the same thing, because for years the message asserted a dead poller either way.
+     * <p>
+     * Discriminating on two counts. Make {@code commitAndWait()} report the poller as dead here and the
+     * "not answering" assertion fails; restore the old {@code DEFAULT_TIMEOUT} interpolation and the
+     * duration assertion fails, because that constant is 30s regardless of configuration.
+     */
+    @Test
+    void aLivePollThreadThatIsMerelySlowReportsTheTimeoutItActuallyWaited() {
+        final Duration commitTimeout = Duration.ofSeconds(1);
+        final Duration commitBlocksFor = commitTimeout.multipliedBy(5);
+
+        var mockConsumer = new MockConsumer<String, String>(OffsetResetStrategy.EARLIEST) {
+            @Override
+            public synchronized void commitSync(Map<TopicPartition, OffsetAndMetadata> offsets) {
+                // the poll thread stays alive and healthy - it is simply in here, not answering
+                sleepOrFail(commitBlocksFor, "Interrupted while blocking the commit");
+                super.commitSync(offsets);
+            }
+        };
+
+        parallelConsumer = startPc(mockConsumer, commitTimeout);
+        assignPartitions(mockConsumer, parallelConsumer);
+        addRecords(mockConsumer, 0, PARTITIONS); // enough to make PC want to commit
+
+        parallelConsumer.poll(context -> context.forEach(record -> log.trace("Processing {}", record.key())));
+
+        Awaitility.await().atMost(Duration.ofSeconds(60)).untilAsserted(() ->
+                assertThat(parallelConsumer.isClosedOrFailed()).isTrue());
+
+        Exception failureCause = parallelConsumer.getFailureCause();
+        assertThat(failureCause).isNotNull();
+
+        var everyMessage = causeChain(failureCause).stream()
+                .flatMap(t -> Stream.concat(Stream.of(t), java.util.Arrays.stream(t.getSuppressed())))
+                .map(t -> String.valueOf(t.getMessage()))
+                .collect(java.util.stream.Collectors.toList());
+
+        var timeoutReport = everyMessage.stream()
+                .filter(m -> m.contains("Timeout waiting for commit response"))
                 .findFirst();
-        assertThat(commitTimeoutReport.isPresent()).isTrue();
-        assertThat(commitTimeoutReport.get().getMessage()).contains(commitTimeout.toString());
+        assertThat(timeoutReport.isPresent()).isTrue();
+
+        // the timeout actually waited, not the unrelated DEFAULT_TIMEOUT constant this used to print
+        assertThat(timeoutReport.get()).contains(commitTimeout.toString());
+
+        // and it must not claim a death it has not established - the poller is alive
+        assertThat(timeoutReport.get()).contains("still alive");
+        assertThat(everyMessage.stream().noneMatch(m -> m.contains("broker poll thread has died"))).isTrue();
     }
 
     private boolean shouldFail(String key) {
@@ -285,7 +375,7 @@ class CommitResponseTimeoutSymptomTest {
         for (int batch = 0; batch < FEED_BATCHES; batch++) {
             addRecords(mockConsumer, batch * batchSize, batchSize);
             if (batch < FEED_BATCHES - 1) {
-                sleep(FEED_INTERVAL);
+                sleepOrFail(FEED_INTERVAL, "Interrupted while feeding records");
             }
         }
     }
@@ -307,15 +397,6 @@ class CommitResponseTimeoutSymptomTest {
             counts.merge(new TopicPartition(TOPIC, i % PARTITIONS), 1L, Long::sum);
         }
         return counts;
-    }
-
-    private static void sleep(Duration duration) {
-        try {
-            Thread.sleep(duration.toMillis());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while feeding records", e);
-        }
     }
 
     private static List<Throwable> causeChain(Throwable throwable) {
