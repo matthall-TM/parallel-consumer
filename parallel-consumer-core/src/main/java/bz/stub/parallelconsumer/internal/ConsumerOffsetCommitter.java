@@ -174,16 +174,21 @@ public class ConsumerOffsetCommitter<K, V> extends AbstractOffsetCommitter<K, V>
         // request
         CommitRequest commitRequest = requestCommitInternal();
 
-        // wait
-        boolean waitingOnCommitResponse = true;
-        int attempts = 0;
-        while (waitingOnCommitResponse) {
-            if (attempts > ARBITRARY_RETRY_LIMIT)
-                throw new InternalRuntimeException("Too many attempts taking commit responses");
-
+        // wait - the only way out is our own response arriving, a death, or a timeout
+        for (int attempts = 0; attempts <= ARBITRARY_RETRY_LIMIT; attempts++) {
             try {
                 log.debug("Waiting on a commit response");
                 CommitResponse take = commitResponseQueue.poll(commitTimeout.toMillis(), TimeUnit.MILLISECONDS); // blocks, drain until we find our response
+                if (take != null && commitRequest.getId().equals(take.getRequest().getId())) {
+                    // Our answer arrived, so this commit HAPPENED - report it as such even if the
+                    // poller died immediately afterwards of something unrelated. Checking the death
+                    // first would report "request X can never be answered" about a request that was
+                    // answered, which is the same kind of unestablished claim this whole change
+                    // exists to remove. The death is not lost: the next commit fails fast on it, and
+                    // the poller's exception still reaches the control thread through
+                    // AbstractParallelEoSStreamProcessor's supervise() backstop.
+                    return;
+                }
                 throwIfPollerDied(commitRequest);
                 if (take == null) {
                     // report the timeout actually waited (offsetCommitTimeout). This used to
@@ -197,12 +202,12 @@ public class ConsumerOffsetCommitter<K, V> extends AbstractOffsetCommitter<K, V>
                                     "would have been reported here immediately, with its own error as the cause",
                             commitTimeout, commitRequest);
                 }
-                waitingOnCommitResponse = take.getRequest().getId() != commitRequest.getId();
+                // an older request's response, or the wake-up token: keep draining until ours arrives
             } catch (InterruptedException e) {
                 log.debug("Interrupted waiting for commit response", e);
             }
-            attempts++;
         }
+        throw new InternalRuntimeException("Too many attempts taking commit responses");
     }
 
     /**
