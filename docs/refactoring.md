@@ -255,6 +255,30 @@ Do not start one casually.
 - `TODO should extend java.lang.Error`: should it extend `java.lang.Error`?
   (exception-hierarchy design)
 
+### state/ProcessingShard.java
+
+- **`getWorkIfAvailable`'s inline stale removal orphans the `retryQueue` entry.** It does
+  `iterator.remove()` and decrements the counter, but never calls `retryQueue.remove` - whereas the
+  sweep does both, and says so: `// remove stale containers from both processingShards and retryQueue`
+  in `ShardManager.removeStaleContainers`, which maps `retryQueue::remove` over what the shard
+  returned. If the control thread's inline removal reaches a *failed* (retry-queue-resident) container
+  that has just gone stale before the poll thread's sweep does, that queue entry is orphaned
+  permanently, inflating `getQueueSizeAndNumberReadyToBeRetried` and therefore
+  `getNumberOfWorkQueuedInShardsAwaitingSelection`. Throttle-gate noise and a false "ready to retry"
+  signal - **not record loss**. Pre-existing and independent of astubbs#31.
+  **There is no test that would catch it**: the only retryQueue coverage is `ShardManagerTest`'s
+  `retryQueueOrdering`, `testRetryQueueOrdering` and `testRetryQueueOrderingMultipleTries`, all of
+  which test ordering only. Nothing asserts shard/retryQueue consistency after a stale removal by
+  either path.
+
+### state/ShardKey.java
+
+- **`KeyOrderedKey`'s javadoc contradicts its constructor.** The doc describes topic-only scoping,
+  but the constructor builds `new TopicPartition(rec.topic(), rec.partition())` and the field is even
+  named `topicName`. The behaviour is the correct one - partition-scoped keys are what keep the
+  offset-keyed `entries` map free of cross-partition collisions in KEY ordering mode - so this is a
+  doc fix plus a field rename, not a behaviour change.
+
 ### state/PartitionState.java (715 lines)
 - `Needs to be concurrent because`: concurrent commit-data collection exists only because
   control/poller threads share state - removed under shared-nothing (confluentinc#200).
