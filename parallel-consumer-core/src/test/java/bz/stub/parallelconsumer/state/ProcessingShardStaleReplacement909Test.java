@@ -135,11 +135,17 @@ class ProcessingShardStaleReplacement909Test {
      * <p>
      * This is the stronger arm: {@code maybeRegisterNewPollBatchAsWork} guards the batch with
      * {@code epochIsStale()}, and that guard is exactly what fails to fence the late add. It cannot
-     * fence it, because {@code partitionsAssignmentEpoch} is a {@code final long} captured when the
-     * {@link PartitionState} is constructed - so a control thread still holding the PRE-rebalance
-     * state compares that state's own old epoch against the batch's old epoch, finds them equal, and
-     * waves the whole batch through. No latch or injected hook is needed to produce the interleaving:
-     * retaining the old state reference across the rebalance IS the interleaving.
+     * fence it once the state it is called on has itself gone stale: {@code partitionsAssignmentEpoch}
+     * is a {@code final long} captured when the {@link PartitionState} is constructed, so a stale state
+     * compares its own old epoch against the batch's old epoch, finds them equal, and waves the whole
+     * batch through.
+     * <p>
+     * The window is real but TEMPORAL, not structural. {@code maybeRegisterNewRecordAsWork} looks the
+     * state up live ({@code partitionStates.get(tp)}) and then holds it in a local across its
+     * per-record loop: a rebalance landing before that lookup fences correctly, while one landing
+     * after it leaves the loop inserting old-epoch containers into the LIVE shard manager. Holding
+     * the reference across the rebalance here is a faithful stand-in for that local - it models the
+     * window deterministically rather than racing for it, which is why no latch or hook is needed.
      */
     @Test
     void staleBatchRegisteredThroughTheRealGuardMustNotBlockFreshWork() {
@@ -147,7 +153,8 @@ class ProcessingShardStaleReplacement909Test {
 
         // The control thread has polled a batch at epoch 0 and is about to drain it.
         var stalePoll = pollBatchAt(500);
-        // ...and it holds the PartitionState it captured BEFORE the rebalance.
+        // ...and the live lookup handed it the state current at that moment - the same reference
+        // maybeRegisterNewRecordAsWork holds in a local across its per-record loop.
         PartitionState<String, String> preRebalanceState = pm.getPartitionState(tp);
 
         // Rebalance happens on the poller thread while that drain is still pending.
