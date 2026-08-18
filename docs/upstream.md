@@ -202,8 +202,6 @@ carry a second comment naming the version. This is a finished, one-off job, not 
   since `upstream #NN` does not auto-link and a bare `#NN` resolves against whichever repo it lands
   in.
 
-**Always pre-draft backlinks as a runbook in the PR — never post blind.** When a PR fixes or carries upstream work, add `docs/runbooks/pr<N>-post-merge.md` to that PR containing the exact comments to post: draft them from the script's dry-run, then **tailor by hand where the generic template is wrong** (e.g. a cherry-picked upstream *PR* should credit its author, not get the generic "maintained in a fork" line). This makes the outward-facing posts reviewable in the PR diff, and lets whoever writes them see the full set of what's being posted and where, so the wording stays consistent and context-aware across targets. Post at merge time from the runbook, then record each returned `forwarded:` URL in `upstream-map.yaml`. **Make each post idempotent** — embed a hidden HTML-comment marker (`<!-- pc-backlink:NNN -->`) in the body and have the runbook skip any target that already carries its marker, so an accidental re-run can't double-post to GitHub. Runbooks live in `docs/runbooks/`, are deleted once executed; any stragglers are swept at the next major version release.
-
 ## Checking upstream for new activity
 
 `scripts/upstream-sweep.sh` (read-only) lists upstream issues and PRs with activity since the

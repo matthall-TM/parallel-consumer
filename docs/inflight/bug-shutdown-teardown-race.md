@@ -3,8 +3,10 @@
 `AbstractParallelEoSStreamProcessor.doClose()` runs subsystem and metrics teardown in a `finally`
 that executes **even when the broker-poll thread was never joined**:
 
-- `brokerPollSubsystem.closeAndWait()` sits in a `try/catch` that swallows its `TimeoutException`
-  (`BrokerPollSystem.java`, around `:278`), so a timeout falls through to the `finally`.
+- `brokerPollSubsystem.closeAndWait()` declares `TimeoutException`, but its call site wraps it in a
+  `catch (Exception)` that only warns (`AbstractParallelEoSStreamProcessor`, the
+  `failed to close brokerPollSubsystem during close sequence` log line), so a timeout falls
+  through to the `finally`.
 - Earlier unguarded steps (`processWorkCompleteMailBox`, `drain()`) can throw straight past the join.
 
 So on any shutdown that times out or throws - not the happy path - teardown runs while the poll

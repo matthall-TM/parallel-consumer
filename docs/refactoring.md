@@ -216,6 +216,14 @@ Do not start one casually.
   `question sneaky throws usage` / `enforce max uncommitted`: `sneaky throws` IO handling;
   missing `max-uncommitted < Short.MAX` bound.
 
+- **Not thread-safe if encoding is ever parallelised (latent, tied to confluentinc#200).**
+  Since confluentinc#892 / astubbs#57 the instance is *cached and shared* (per-partition
+  `PartitionState.om` for encoding; one `PartitionStateManager.offsetMapCodecManager` for
+  decode). That is correct *today* only because encoding runs single-threaded on the control
+  thread: `encodingCounters` is a plain `HashMap` mutated in `getCounterMeterForEncoding` on
+  the encode path. If the confluentinc#200 thread-model refactor ever parallelises encoding it
+  races - make it concurrent, or confine it. Not a bug in the current single-threaded design.
+
 ### offsets/OffsetSimultaneousEncoder.java
 - `TODO VERY large offset ranges is slow`: large offset ranges (→ `Integer.MAX_VALUE`) are slow -
   scans could be skipped by passing in the known incompletes map (draft:
@@ -249,6 +257,12 @@ Do not start one casually.
   (`todo remove throw away instance creation`, confluentinc#233); PR astubbs#57
   cached it (the `confluentinc#859` leak site), but the broader [confluentinc#233](https://github.com/confluentinc/parallel-consumer/issues/233)
   (mirror astubbs#117) refactor remains.
+
+### state/ShardManager.java
+- The confluentinc#905 `SHARDS_MAX_SIZE` gauge re-walks every shard queue
+  (`getEntries().size()` is O(n) on a `ConcurrentSkipListMap`), duplicating the traversal
+  `SHARDS_SIZE` already does - so each metrics scrape walks the shard queues twice.
+  Negligible now; if it ever matters, derive both gauges from a single scan.
 
 ### state/WorkContainer.java
 *Mirror: [#143](https://github.com/astubbs/parallel-consumer/issues/143) - and see the index above: the field is read by nobody, so deletion beats an enum.*

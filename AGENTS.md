@@ -402,18 +402,16 @@ Nothing lints commit messages, so all of this is on you.
   [`docs/merge-checklist.md`](docs/merge-checklist.md) **owns this** - why the choice matters to the
   generated release notes, the three strategies and when each applies, and the reset-to-merge-base
   trap that silently reverts master.
-- **`--theirs`/`--ours` take the whole file; a conflict is one hunk.** Updating a long-lived branch
-  from master, five files conflicted on a single comment line each and were resolved with
-  `git checkout --theirs <file>`. That took master's *entire* version of each, discarding everything
-  else the branch had done in them: astubbs#57 lost the `confluentinc#905` gauge (which surfaced as
-  `expected: 785.0 but was: -1.0`, the "no such gauge" sentinel) and the whole
-  `confluentinc#893` regression test, which surfaced as nothing at all. Before using either flag,
-  confirm the branch changed nothing else in that file - `git diff <merge-base>..<pre-merge-tip> -- <file>`
-  - and afterwards `git diff <pre-merge-tip>..HEAD -- <files>`, reading every removal. Then **run the
-  tests**: a conflict resolution is a code change, and this class is invisible to diff-vs-base review
-  because taking the other side of a merge does not render as a deletion. Twelve review rounds missed
-  it; the round that ran the tests caught it. When a file has vanished, `git log` will not tell you
-  which merge ate it without `--full-history`.
+- **`--theirs`/`--ours` take the whole file; a conflict is one hunk.** Both flags discard
+  everything else the branch did in that file, and a merge that takes the other side renders as
+  *nothing at all* - there is no removal for diff-vs-base review to show. Prove the branch changed
+  nothing else before using either; afterwards read every removal in
+  `git diff <pre-merge-tip>..HEAD -- <files>`, and audit **every file the merge's conflict list
+  names** rather than stopping when the suite goes green - green only proves the *tested* losses
+  came back. Across a package rename the plain diff reports every file as wholly rewritten, so
+  normalise the namespace on both sides first. Worked incident, including the losses that survived
+  a dozen review rounds because nothing fails when prose vanishes:
+  [`docs/solutions/workflow-issues/theirs-took-the-whole-file-and-the-repair-stopped-at-the-tests-2026-08-18.md`](docs/solutions/workflow-issues/theirs-took-the-whole-file-and-the-repair-stopped-at-the-tests-2026-08-18.md).
 - **Closing something as superseded: link both directions, and link a durable anchor.** Name the
   successor from the closed PR *and* the predecessor from the successor - a reader arrives from
   whichever side they know about, and a one-way link strands the other half. If the successor does

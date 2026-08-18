@@ -21,7 +21,7 @@ import static com.google.common.truth.Truth.assertThat;
  * {@code Meter.Id} entries every time the same meter was registered. After 3 days in
  * production with frequent offset commits, this consumed 96% of heap.
  * <p>
- * Assertions use the package-private {@link PCMetrics#registeredMeterCount()} accessor rather than
+ * Assertions use the {@link PCMetrics#registeredMeterCount()} accessor rather than
  * reflecting into the private field.
  *
  * @see <a href="https://github.com/confluentinc/parallel-consumer/issues/859">confluentinc#859</a>
