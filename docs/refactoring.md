@@ -65,6 +65,16 @@ non-breaking and can land any time - these change the public, user-visible surfa
 so they are **release-gated**: do not fold them into a minor/patch. Collected here
 so a major-release prep can action them in one pass.
 
+- **Narrow the work-registration entry points to package-private** - `public void addWorkContainer`
+  in `state/ShardManager.java` and `state/ProcessingShard.java`. Neither is a user-facing API and
+  neither has a caller outside its own package: `ShardManager.addWorkContainer` is called only from
+  `PartitionState.maybeRegisterNewPollBatchAsWork`, and `ProcessingShard.addWorkContainer` only from
+  `ShardManager` itself. Being `public` they advertise a way to put work into a shard that bypasses
+  the `epochIsStale()` batch guard - the guard whose failure is astubbs#31 / confluentinc#909.
+  **Breaking**: narrowing visibility is source- and binary-incompatible for any downstream caller,
+  and there is no japicmp/revapi gate to flag it, hence release-gated here rather than folded into a
+  patch. Note this would *not* by itself stop a test bypassing the guard - the `state` tests live in
+  the same package - so it is API hygiene, not a correctness control.
 - **Remove the deprecated `commitInterval` options** - `public void setTimeBetweenCommits` /
   `public Duration getTimeBetweenCommits` in `internal/AbstractParallelEoSStreamProcessor.java`.
 - **Remove the accreting deprecated `ParallelConsumerOptions` fields**
