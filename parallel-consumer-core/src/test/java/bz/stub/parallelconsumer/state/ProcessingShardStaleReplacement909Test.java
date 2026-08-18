@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import pl.tlinkowski.unij.api.UniLists;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.common.truth.Truth.assertWithMessage;
@@ -108,20 +109,28 @@ class ProcessingShardStaleReplacement909Test {
     void nonStaleDuplicateAtSameOffsetShouldStillBeDropped() {
         long epoch0 = pm.getEpochOfPartition(tp);
 
-        // Add work at offset 100
-        addWork(epoch0, 100, "K_A");
+        // The two adds carry DISTINGUISHABLE values, because entries is keyed by offset: asserting only
+        // that one entry survives passes whether the duplicate was dropped or replaced, so it cannot tell
+        // the intended behaviour from an "always replace" regression. The value is what discriminates.
+        addWork(epoch0, 100, "K_A", "first");
 
         // Try to add duplicate at same offset, same epoch — should be dropped
-        addWork(epoch0, 100, "K_A");
+        addWork(epoch0, 100, "K_A", "second");
 
-        // Should only have one entry
         List<WorkContainer<String, String>> work = sm.getWorkIfAvailable(100);
-        long count = work.stream().filter(wc -> wc.offset() == 100).count();
-        assertThat(count).isEqualTo(1);
+        var offset100 = work.stream().filter(wc -> wc.offset() == 100).collect(Collectors.toList());
+
+        assertThat(offset100).hasSize(1);
+        assertWithMessage("The FIRST container must survive - a non-stale duplicate is dropped, not replaced")
+                .that(offset100.get(0).getCr().value()).isEqualTo("first");
     }
 
     private void addWork(long epoch, long offset, String key) {
-        var record = new ConsumerRecord<>(topic, 0, offset, key, "value");
+        addWork(epoch, offset, key, "value");
+    }
+
+    private void addWork(long epoch, long offset, String key, String value) {
+        var record = new ConsumerRecord<>(topic, 0, offset, key, value);
         sm.addWorkContainer(epoch, record);
     }
 }

@@ -67,12 +67,16 @@ public class ProcessingShard<K, V> {
                 log.debug("Replacing stale entry (epoch {}) for offset {} with fresh one (epoch {})",
                         existing.getEpoch(), key, wc.getEpoch());
                 entries.put(key, wc);
-                // availableWorkContainerCnt stays the same since we're replacing, not adding - provided the
-                // stale entry was still awaiting selection. If it had already been taken as work,
-                // getWorkIfAvailable() decremented the count when it took it, and nothing re-increments it
-                // here, so this shard's available work is undercounted until the next add. That is a
-                // backpressure-gauge inaccuracy only, in the same spirit as the clamp in
-                // dcrAvailableWorkContainerCntByDelta(): no record is lost, because getWorkIfAvailable()
+                // availableWorkContainerCnt stays the same since we're replacing, not adding. Two paths
+                // reach here having already spent this offset's decrement, and neither re-increments:
+                // the stale entry had been taken as work (getWorkIfAvailable() decremented at take time),
+                // or the poller's removeStaleContainers() sweep removed it between the get and this put.
+                // Either way the shard undercounts its available work, and NOT only "until the next add" -
+                // the next add increments for its own new entry, so the deficit survives it and can
+                // accumulate across replacements. It resyncs only when the shard drains far enough for the
+                // clamp in dcrAvailableWorkContainerCntByDelta() to floor the counter at zero, or when the
+                // shard is removed. That is a backpressure-gauge inaccuracy only, and it errs towards
+                // fetching sooner rather than starving: no record is lost, because getWorkIfAvailable()
                 // scans entries directly rather than gating on the count, and handleFutureResult() drops a
                 // stale in-flight result without touching the shard, so it cannot remove this fresh entry.
             } else {
