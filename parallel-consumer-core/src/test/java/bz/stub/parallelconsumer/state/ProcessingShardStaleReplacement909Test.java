@@ -4,13 +4,16 @@ package bz.stub.parallelconsumer.state;
  * Copyright (C) 2026 Antony Stubbs and contributors
  */
 
+import bz.stub.parallelconsumer.internal.EpochAndRecordsMap;
 import bz.stub.parallelconsumer.internal.PCModuleTestEnv;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import pl.tlinkowski.unij.api.UniLists;
+import pl.tlinkowski.unij.api.UniMaps;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -123,6 +126,63 @@ class ProcessingShardStaleReplacement909Test {
         assertThat(offset100).hasSize(1);
         assertWithMessage("The FIRST container must survive - a non-stale duplicate is dropped, not replaced")
                 .that(offset100.get(0).getCr().value()).isEqualTo("first");
+    }
+
+
+    /**
+     * The same defect driven through the REAL registration path, rather than by calling
+     * {@link ShardManager#addWorkContainer} directly.
+     * <p>
+     * This is the stronger arm: {@code maybeRegisterNewPollBatchAsWork} guards the batch with
+     * {@code epochIsStale()}, and that guard is exactly what fails to fence the late add. It cannot
+     * fence it, because {@code partitionsAssignmentEpoch} is a {@code final long} captured when the
+     * {@link PartitionState} is constructed - so a control thread still holding the PRE-rebalance
+     * state compares that state's own old epoch against the batch's old epoch, finds them equal, and
+     * waves the whole batch through. No latch or injected hook is needed to produce the interleaving:
+     * retaining the old state reference across the rebalance IS the interleaving.
+     */
+    @Test
+    void staleBatchRegisteredThroughTheRealGuardMustNotBlockFreshWork() {
+        long epoch0 = pm.getEpochOfPartition(tp);
+
+        // The control thread has polled a batch at epoch 0 and is about to drain it.
+        var stalePoll = pollBatchAt(500);
+        // ...and it holds the PartitionState it captured BEFORE the rebalance.
+        PartitionState<String, String> preRebalanceState = pm.getPartitionState(tp);
+
+        // Rebalance happens on the poller thread while that drain is still pending.
+        wm.onPartitionsRevoked(UniLists.of(tp));
+        wm.onPartitionsAssigned(UniLists.of(tp));
+        long epoch2 = pm.getEpochOfPartition(tp);
+        assertThat(epoch2).isEqualTo(epoch0 + 2);
+
+        // The drain completes against the stale state. The guard does NOT fence it - assert that,
+        // so this test fails loudly if the mechanism it is built on ever changes.
+        preRebalanceState.maybeRegisterNewPollBatchAsWork(stalePoll.records(tp));
+        assertWithMessage("PRECONDITION: the stale batch must actually reach the shard. If the guard "
+                + "ever starts fencing it, this test stops exercising the confluentinc#909 window and "
+                + "must be rewritten rather than left silently passing")
+                .that(sm.getNumberOfWorkQueuedInShardsAwaitingSelection()).isEqualTo(1);
+
+        // Next poll delivers the SAME offset at the new epoch.
+        wm.registerWork(pollBatchAt(500));
+
+        List<WorkContainer<String, String>> work = sm.getWorkIfAvailable(100);
+        var offset500 = work.stream().filter(wc -> wc.offset() == 500).findFirst();
+
+        assertWithMessage("Fresh work at offset 500 must survive a stale batch registered through the "
+                + "real guard. See https://github.com/confluentinc/parallel-consumer/pull/909")
+                .that(offset500.isPresent()).isTrue();
+        assertWithMessage("Surviving work at offset 500 must carry the NEW epoch")
+                .that(offset500.get().getEpoch()).isEqualTo(epoch2);
+    }
+
+
+    /** A poll batch for a single offset, capturing the CURRENT epoch the way a real poll does. */
+    private EpochAndRecordsMap<String, String> pollBatchAt(long offset) {
+        var record = new ConsumerRecord<>(topic, 0, offset, "K_C", "v-" + offset);
+        var records = new ConsumerRecords<>(UniMaps.of(tp, UniLists.of(record)));
+        return new EpochAndRecordsMap<>(records, pm);
     }
 
     private void addWork(long epoch, long offset, String key) {
