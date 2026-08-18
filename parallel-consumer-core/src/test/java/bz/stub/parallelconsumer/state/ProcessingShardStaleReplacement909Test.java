@@ -192,6 +192,48 @@ class ProcessingShardStaleReplacement909Test {
     }
 
 
+
+    /**
+     * The stale-RESIDENT replacement branch, reached white-box.
+     * <p>
+     * The other tests here reach this branch through {@link ShardManager#addWorkContainer}, which is
+     * faithful but leaves the branch's coverage dependent on stale arrivals being admitted at all. This
+     * one plants the resident directly in {@code entries} and then offers the fresh record through the
+     * normal call, so the branch stays covered on its own terms. Without it the fresh record is dropped
+     * and the offset stays wedged - confluentinc#909 exactly.
+     */
+    @Test
+    void staleResidentPlantedDirectlyIsReplacedByFreshWork() {
+        long epoch0 = pm.getEpochOfPartition(tp);
+
+        // Establish the shard through the normal path, at the current epoch.
+        addWork(epoch0, 700, "K_D");
+
+        wm.onPartitionsRevoked(UniLists.of(tp));
+        wm.onPartitionsAssigned(UniLists.of(tp));
+        long epoch2 = pm.getEpochOfPartition(tp);
+
+        var shard = sm.getShard(ShardKey.of(recordAt(700, "K_D"), mu.getModule().options().getOrdering()));
+        assertWithMessage("PRECONDITION: the shard must still exist - removeStaleContainers empties "
+                + "shards without removing them, which is what leaves this window open at all")
+                .that(shard.isPresent()).isTrue();
+
+        var staleWc = new WorkContainer<String, String>(epoch0, recordAt(700, "K_D"), mu.getModule());
+        shard.get().getEntries().put(700L, staleWc);
+        assertWithMessage("PRECONDITION: the stale resident is in place")
+                .that(shard.get().getEntries().get(700L).getEpoch()).isEqualTo(epoch0);
+
+        addWork(epoch2, 700, "K_D");
+
+        assertWithMessage("The fresh container must have REPLACED the stale resident, not been dropped. "
+                + "See https://github.com/confluentinc/parallel-consumer/pull/909")
+                .that(shard.get().getEntries().get(700L).getEpoch()).isEqualTo(epoch2);
+    }
+
+    private ConsumerRecord<String, String> recordAt(long offset, String key) {
+        return new ConsumerRecord<>(topic, 0, offset, key, "v-" + offset);
+    }
+
     /** A poll batch for a single offset, capturing the CURRENT epoch the way a real poll does. */
     private EpochAndRecordsMap<String, String> pollBatchAt(long offset) {
         var record = new ConsumerRecord<>(topic, 0, offset, "K_C", "v-" + offset);
