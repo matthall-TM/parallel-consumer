@@ -140,6 +140,13 @@ class ProcessingShardStaleReplacement909Test {
      * compares its own old epoch against the batch's old epoch, finds them equal, and waves the whole
      * batch through.
      * <p>
+     * There are TWO sub-cases, and this test drives the first. (a) The state the lookup returned has
+     * itself gone stale, so the check passes against its own captured epoch. (b) The check passes
+     * LEGITIMATELY against the then-live state, and the rebalance lands mid-loop, after the check but
+     * before the remaining inserts - which is the timeline the confluentinc#909 reporter described.
+     * Both are the same check-then-act race; (a) merely widens how late a doomed batch can still be
+     * waved through. The fix is indifferent to which one occurred, because it acts at the insert.
+     * <p>
      * The window is real but TEMPORAL, not structural. {@code maybeRegisterNewRecordAsWork} looks the
      * state up live ({@code partitionStates.get(tp)}) and then holds it in a local across its
      * per-record loop: a rebalance landing before that lookup fences correctly, while one landing
